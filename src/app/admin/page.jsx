@@ -646,6 +646,22 @@ export default function AdminDashboard() {
               👥 Customers {showCustomers ? "▲" : "▼"}
             </button>
             <button
+              onClick={() => router.push("/admin/settings")}
+              style={{
+                padding: "10px 16px",
+                background: "#FEE12B",
+                color: "#111",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "13px",
+                fontWeight: "800",
+                fontFamily: "'DM Sans', sans-serif",
+              }}
+            >
+              🚚 Delivery Settings
+            </button>
+            <button
               onClick={() => router.push("/admin/orders")}
               style={{
                 padding: "10px 16px",
