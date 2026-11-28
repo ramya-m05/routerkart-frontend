@@ -1,12 +1,34 @@
 "use client";
 
-import { useState, useContext, useEffect } from "react";
+import { useState, useContext, useEffect, useRef } from "react";
 import API from "../../services/api";
 import { CartContext } from "../../context/CartContext";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import {
+  assertCheckoutUser,
+  checkoutAttemptStatusForError,
+  checkoutErrorMessage,
+  clearCheckoutAttempt,
+  createCheckoutAttemptKey,
+  createCheckoutSnapshot,
+  createPureCodOrder,
+  createUserScopedApi,
+  finalizeOnlineCheckout,
+  findAttemptOrder,
+  getOrCreateCheckoutAttempt,
+  isConfirmedPaymentOrder,
+  readCheckoutAttempt,
+  recoverActiveCheckoutAttempt,
+  reconcileCheckoutOrder,
+  requestPaymentIntent,
+  runSingleFlight,
+  updateCheckoutAttempt,
+  withCheckoutLock,
+  checkoutChannelName,
+} from "./checkoutAttempt";
 
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -47,6 +69,8 @@ const INDIAN_STATES = [
   "Puducherry",
 ];
 
+const VALID_SERVICE_MODES = new Set(["Surface", "Express"]);
+
 const lbl = {
   display: "block",
   fontSize: "11px",
@@ -61,6 +85,15 @@ export default function Checkout() {
   // ── Auth guard ──
   const router = useRouter();
   const [authChecked, setAuthChecked] = useState(false);
+  const [authenticatedUserId, setAuthenticatedUserId] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [savedAttempt, setSavedAttempt] = useState(null);
+  const [otherTabBusy, setOtherTabBusy] = useState(false);
+  const submissionRef = useRef(false);
+  const attemptRef = useRef(null);
+  const completedAttemptRef = useRef("");
+  const tabIdRef = useRef("");
+  const channelRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -72,8 +105,40 @@ export default function Checkout() {
       router.replace("/login?returnTo=%2Fcheckout");
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- auth gate: must set state in effect for SSR hydration
-    setAuthChecked(true);
+    let cancelled = false;
+    const verifyAccount = async () => {
+      try {
+        const profile = await API.get("/users/profile");
+        const profileData = profile.data || {};
+        const userId = profileData._id || profileData.id;
+        if (!userId) {
+          throw new Error("Authenticated profile did not include a user ID.");
+        }
+        if (cancelled) return;
+        localStorage.setItem(
+          "user",
+          JSON.stringify({ ...user, ...profileData, _id: String(userId) })
+        );
+        setAuthenticatedUserId(String(userId));
+        setAuthError("");
+        setAuthChecked(true);
+      } catch (error) {
+        if (cancelled) return;
+        if ([401, 404].includes(error?.response?.status)) {
+          router.replace("/login?returnTo=%2Fcheckout");
+          return;
+        }
+        console.error("Could not verify checkout account:", error);
+        setAuthError(
+          "We could not verify your account. Retry before starting or resuming checkout."
+        );
+        setAuthChecked(true);
+      }
+    };
+    verifyAccount();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   // Delivery fields
@@ -87,6 +152,21 @@ export default function Checkout() {
   const [pincode, setPincode] = useState("");
   const [phone, setPhone] = useState("");
 
+  const buildAddress = () => {
+    const parts = [
+      doorNo && `${doorNo}`,
+      houseName && `${houseName}`,
+      cross && `${cross}`,
+      landmark && `Near ${landmark}`,
+      city && `${city}`,
+      district && `${district}`,
+      state && `${state}`,
+      pincode && `- ${pincode}`,
+    ].filter(Boolean);
+    return parts.join(", ");
+  };
+
+
   const [paymentMode, setPaymentMode] = useState("online");
   const [loading, setLoading] = useState(false);
   const [codConfirmed, setCodConfirmed] = useState(false);
@@ -94,6 +174,81 @@ export default function Checkout() {
   const { cart, setCart, clearCart } = useContext(CartContext);
   const isMobile = useIsMobile();
   const [addresses, setAddresses] = useState([]);
+
+  // ── Shipping quote state (backend-authoritative pricing) ──
+  const [shippingQuote, setShippingQuote] = useState(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteAccepted, setQuoteAccepted] = useState(false);
+  const quoteRequestRef = useRef(0);
+
+  const reflectAttempt = (attempt) => {
+    attemptRef.current = attempt;
+    setSavedAttempt(attempt);
+  };
+
+  // Restore persisted checkout attempt on auth
+  useEffect(() => {
+    if (!authenticatedUserId) return;
+    try {
+      const attempt = readCheckoutAttempt(authenticatedUserId);
+      /* eslint-disable react-hooks/set-state-in-effect -- hydrate controls from persisted checkout recovery data */
+      reflectAttempt(attempt);
+      if (attempt) {
+        const snapshot = attempt.snapshot;
+        setDoorNo(snapshot.addressDetails.doorNo || "");
+        setHouseName(snapshot.addressDetails.houseName || "");
+        setCross(snapshot.addressDetails.cross || "");
+        setLandmark(snapshot.addressDetails.landmark || "");
+        setCity(snapshot.addressDetails.city || "");
+        setDistrict(snapshot.addressDetails.district || "");
+        setState(snapshot.addressDetails.state || "");
+        setPincode(snapshot.addressDetails.pincode || "");
+        setPhone(snapshot.phone || "");
+        setPaymentMode(snapshot.paymentMode);
+        if (attempt.kind === "cod-advance") setCodConfirmed(true);
+        if (snapshot.displayItems?.length) {
+          setCart(snapshot.displayItems);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to restore checkout attempt:", error);
+      toast.error("Saved checkout recovery data could not be read. Do not start a new payment.");
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticatedUserId]);
+
+  // Cross-tab checkout coordination
+  useEffect(() => {
+    if (!authenticatedUserId || typeof window === "undefined") return;
+    try {
+      tabIdRef.current = createCheckoutAttemptKey();
+    } catch (error) {
+      console.error("Failed to create checkout tab identity:", error);
+    }
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(checkoutChannelName);
+    channelRef.current = channel;
+    channel.onmessage = (event) => {
+      const message = event.data;
+      if (
+        message?.userId !== authenticatedUserId ||
+        message?.tabId === tabIdRef.current
+      ) {
+        return;
+      }
+      if (message.type === "attempt-started") {
+        setOtherTabBusy(true);
+      } else if (message.type === "attempt-finished" || message.type === "attempt-released") {
+        setOtherTabBusy(false);
+      }
+    };
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
+  }, [authenticatedUserId]);
 
   // Sync cart items with fresh product data on mount
   useEffect(() => {
@@ -126,22 +281,81 @@ export default function Checkout() {
     if (cart && cart.length > 0) {
       syncCartProducts();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect: re-syncing on every cart change would cause infinite loop
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect
   }, []);
 
+  // ── Backend-authoritative pricing via shipping quote ──
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const delivery = subtotal >= 499 ? 0 : 49;
-  const grandTotal = subtotal + delivery;
 
-  // Calculate COD advance based on items that have advancePayment enabled
-  const rawCodAdvance = cart.reduce((sum, i) => {
-    if (i.advancePayment && Number(i.advanceAmount) > 0) {
-      return sum + Number(i.advanceAmount) * Number(i.qty || 1);
+  // These are derived from the accepted shipping quote when available
+  const deliveryCharge = shippingQuote?.pricing?.deliveryCharge ?? 0;
+  const codCharge = shippingQuote?.pricing?.codCharge ?? 0;
+  const grandTotal = shippingQuote
+    ? shippingQuote.pricing.totalOrderAmount
+    : subtotal;
+  const codAdvance = shippingQuote?.pricing?.codAdvancePayable ?? 0;
+  const codOnDelivery = shippingQuote?.pricing?.remainingDueOnDelivery ?? 0;
+  const resolvedServiceMode = shippingQuote?.pricing?.serviceMode ?? "";
+
+  // Request shipping quote from backend when address fields change
+  const requestShippingQuote = async () => {
+    if (!authenticatedUserId || !pincode || pincode.length !== 6 || cart.length === 0) {
+      return;
     }
-    return sum;
-  }, 0);
-  const codAdvance = Math.min(rawCodAdvance, grandTotal);
-  const codOnDelivery = Math.max(0, grandTotal - codAdvance);
+    const requestId = ++quoteRequestRef.current;
+    setQuoteLoading(true);
+    setQuoteError("");
+    setQuoteAccepted(false);
+    setShippingQuote(null);
+    try {
+      const response = await API.post("/shipping/quote", {
+        items: cart.map((i) => ({ productId: i._id, qty: i.qty })),
+        address: buildAddress(),
+        addressDetails: {
+          doorNo, houseName, cross, landmark,
+          city, district, state, pincode,
+        },
+        phone: phone.toString(),
+        destinationPin: pincode,
+        paymentMode,
+      });
+      if (requestId !== quoteRequestRef.current) return;
+      const returnedMode = response.data?.pricing?.serviceMode;
+      if (!returnedMode || !VALID_SERVICE_MODES.has(returnedMode)) {
+        setQuoteError("Backend shipping quote did not provide a supported service mode (Surface / Express).");
+        setShippingQuote(null);
+        return;
+      }
+      setShippingQuote(response.data);
+      setQuoteError("");
+    } catch (err) {
+      if (requestId !== quoteRequestRef.current) return;
+      const code = err?.response?.data?.code;
+      if (code === "INVALID_DESTINATION_PIN") {
+        setQuoteError("This pincode is not serviceable for delivery.");
+      } else {
+        setQuoteError(
+          err?.response?.data?.message || "Could not get shipping quote. Please try again."
+        );
+      }
+      setShippingQuote(null);
+    } finally {
+      if (requestId === quoteRequestRef.current) {
+        setQuoteLoading(false);
+      }
+    }
+  };
+
+  // Trigger quote request when relevant fields change
+  useEffect(() => {
+    if (!authenticatedUserId || !pincode || pincode.length !== 6) return;
+    // Debounce the quote request
+    const timer = setTimeout(() => {
+      requestShippingQuote();
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticatedUserId, pincode, paymentMode, cart.length]);
 
   useEffect(() => {
     const fetchAddresses = async () => {
@@ -156,11 +370,11 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
-    if (!addresses || addresses.length === 0) return;
+    if (savedAttempt || !addresses || addresses.length === 0) return;
     const defaultAddress =
       addresses.find((a) => a.isDefault) || addresses[0];
     if (!defaultAddress) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- populating form fields from fetched address data (external API response)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- populating form fields from fetched address data
     setDoorNo(defaultAddress.doorNo || "");
     setHouseName(defaultAddress.houseName || "");
     setCross(defaultAddress.cross || "");
@@ -170,21 +384,8 @@ export default function Checkout() {
     setState(defaultAddress.state || "");
     setPincode(defaultAddress.pincode || "");
     setPhone(defaultAddress.phone || "");
-  }, [addresses]);
+  }, [addresses, savedAttempt]);
 
-  const buildAddress = () => {
-    const parts = [
-      doorNo && `${doorNo}`,
-      houseName && `${houseName}`,
-      cross && `${cross}`,
-      landmark && `Near ${landmark}`,
-      city && `${city}`,
-      district && `${district}`,
-      state && `${state}`,
-      pincode && `- ${pincode}`,
-    ].filter(Boolean);
-    return parts.join(", ");
-  };
 
   const validate = () => {
     if (!doorNo.trim()) {
@@ -211,6 +412,19 @@ export default function Checkout() {
       toast.error("Please enter a valid 10-digit phone number");
       return false;
     }
+    if (!shippingQuote) {
+      toast.error("Please wait for shipping quote to load");
+      return false;
+    }
+    if (!quoteAccepted) {
+      toast.error("Please accept the shipping quote before proceeding");
+      return false;
+    }
+    const mode = shippingQuote?.pricing?.serviceMode;
+    if (!mode || !VALID_SERVICE_MODES.has(mode)) {
+      toast.error("Shipping quotation contains an invalid delivery service mode. Please re-request quote.");
+      return false;
+    }
     if (paymentMode === "cod" && codAdvance > 0 && !codConfirmed) {
       toast.error("Please confirm COD advance payment terms");
       return false;
@@ -218,205 +432,525 @@ export default function Checkout() {
     return true;
   };
 
-  const placeOrder = async () => {
-    if (!validate()) return;
-
-    setLoading(true);
-
-    try {
-      const user =
-        typeof window !== "undefined"
-          ? JSON.parse(localStorage.getItem("user") || "{}")
-          : {};
-      const fullAddress = buildAddress();
-
-      // If COD and NO advance is required, place order directly without Razorpay
-      if (paymentMode === "cod" && codAdvance === 0) {
-        await API.post("/orders/check-stock", {
-          items: cart.map((i) => ({
-            productId: i._id,
-            qty: i.qty,
-          })),
-        });
-
-        await API.post("/orders", {
-          items: cart.map((i) => ({
-            productId: i._id,
-            name: i.name,
-            price: Number(i.price),
-            qty: Number(i.qty),
-          })),
-          address: fullAddress,
-          addressDetails: {
-            doorNo,
-            houseName,
-            cross,
-            landmark,
-            city,
-            district,
-            state,
-            pincode,
-          },
-          phone: phone.toString(),
-          paymentMode: "cod",
-          paymentStatus: "pending",
-          advancePaid: 0,
-          amountDueOnDelivery: Number(grandTotal),
-        });
-
-        clearCart();
-        toast.success(
-          `Order placed! ₹${grandTotal.toLocaleString()} due on delivery 🎉`
-        );
-        router.push("/orders");
-        return;
-      }
-
-      const amount =
-        paymentMode === "cod" ? Number(codAdvance) : Number(grandTotal);
-
-      // STEP 1: CHECK STOCK BEFORE PAYMENT
-      await API.post("/orders/check-stock", {
-        items: cart.map((i) => ({
-          productId: i._id,
-          qty: i.qty,
-        })),
-      });
-
-      // STEP 2: CREATE ORDER (RAZORPAY)
-      const { data } = await API.post("/payment/create-order", {
-        items: cart.map((i) => ({ productId: i._id, qty: i.qty })),
-        paymentMode,
-        amount,
-      });
-
-      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      const options = {
-        key: razorpayKey,
-        amount: data.amount,
-        currency: data.currency,
-        order_id: data.id,
-
-        name: "RouterKart",
-        description:
-          paymentMode === "cod" ? "COD Advance Payment" : "Order Payment",
-
-        prefill: {
-          name: user?.name || "Customer",
-          email: user?.email || "customer@routerkart.in",
-          contact:
-            phone?.toString().replace(/\D/g, "").slice(-10) || "9999999999",
-        },
-
-        notes: {
-          address: "RouterKart Order",
-        },
-
-        image: "https://routerkart.in/favicon.png",
-
-        theme: {
-          color: "#FEE12B",
-        },
-
-        // STEP 3: PAYMENT SUCCESS HANDLER
-        handler: async function (response) {
-          try {
-            const verifyRes = await API.post("/payment/verify", {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-
-            if (!verifyRes.data?.verified) {
-              throw new Error("Payment verification failed");
-            }
-
-            // CREATE FINAL ORDER
-            await API.post("/orders", {
-              items: cart.map((i) => ({
-                productId: i._id,
-                name: i.name,
-                price: Number(i.price),
-                qty: Number(i.qty),
-              })),
-
-              address: fullAddress,
-
-              addressDetails: {
-                doorNo,
-                houseName,
-                cross,
-                landmark,
-                city,
-                district,
-                state,
-                pincode,
-              },
-
-              phone: phone.toString(),
-
-              paymentMode,
-              paymentStatus:
-                paymentMode === "cod" ? "advance_paid" : "paid",
-
-              ...(paymentMode === "cod" && {
-                advancePaid: Number(codAdvance),
-                amountDueOnDelivery: Number(codOnDelivery),
-              }),
-
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-            });
-
-            clearCart();
-
-            toast.success(
-              paymentMode === "cod"
-                ? `Order placed! ₹${codOnDelivery.toLocaleString()} due on delivery 🎉`
-                : "Payment successful 🎉"
-            );
-
-            router.push("/orders");
-          } catch (err) {
-            console.error("ORDER ERROR:", err.response?.data || err);
-            const msg = err.response?.data?.message;
-            if (msg?.includes("stock")) {
-              toast.error("Product is out of stock ❌");
-            } else {
-              toast.error(msg || "Order failed after payment");
-            }
-          }
-        },
-
-        modal: {
-          ondismiss: function () {
-            toast.error("Payment cancelled");
-          },
-        },
-      };
-
-      if (typeof window !== "undefined" && window.Razorpay) {
-        const rzp = new window.Razorpay(options);
-        rzp.on("payment.failed", function (response) {
-          console.error("PAYMENT FAILED:", response.error);
-          toast.error(response.error?.description || "Payment failed");
-        });
-        rzp.open();
-      } else {
-        toast.error("Payment gateway failed to load. Please refresh.");
-      }
-    } catch (err) {
-      console.error("PAYMENT ERROR:", err.response?.data || err);
-      const msg = err.response?.data?.message;
-      if (msg?.includes("stock")) {
-        toast.error("Some items are out of stock ❌");
-      } else {
-        toast.error(msg || "Payment initialization failed");
-      }
-    } finally {
-      setLoading(false);
+  const completeConfirmedAttempt = async (userId, attempt, order) => {
+    assertCheckoutUser(userId);
+    if (!isConfirmedPaymentOrder(order, attempt)) {
+      throw new Error("The backend Order is not confirmed for this checkout attempt.");
     }
+    if (completedAttemptRef.current === attempt.key) return;
+
+    let cartStillMatches = false;
+    let cartComparisonSucceeded = false;
+    try {
+      const storedCart = localStorage.getItem("cart");
+      const cartToCheck = storedCart ? JSON.parse(storedCart) : cart;
+      const currentItems = cartToCheck
+        .map((item) => ({
+          productId: String(item._id),
+          qty: Number(item.qty),
+        }))
+        .sort((left, right) =>
+          left.productId.localeCompare(right.productId)
+        );
+      const orderedItems = [...attempt.snapshot.items].sort(
+        (left, right) =>
+          left.productId.localeCompare(right.productId)
+      );
+      cartStillMatches =
+        JSON.stringify(currentItems) === JSON.stringify(orderedItems);
+      cartComparisonSucceeded = true;
+    } catch (cartError) {
+      console.error("Could not verify the current cart before clearing:", cartError);
+    }
+
+    let cartHandled = cartComparisonSucceeded && !cartStillMatches;
+    if (cartComparisonSucceeded && cartStillMatches) {
+      clearCart();
+      try {
+        const remainingCart = localStorage.getItem("cart");
+        cartHandled =
+          !remainingCart || JSON.parse(remainingCart).length === 0;
+      } catch (cartError) {
+        console.error("Could not verify cart clearing:", cartError);
+      }
+    }
+
+    let cleanupSucceeded = false;
+    if (cartHandled) {
+      try {
+        clearCheckoutAttempt(userId, attempt.key);
+        const remainingAttempt = readCheckoutAttempt(userId);
+        if (!remainingAttempt || remainingAttempt.key === attempt.key) {
+          reflectAttempt(null);
+          cleanupSucceeded = true;
+        } else {
+          reflectAttempt(remainingAttempt);
+        }
+      } catch (storageError) {
+        console.error("Could not clear completed checkout state:", storageError);
+        toast.error(
+          "Order confirmed, but local recovery data could not be cleared. Check Orders before starting again."
+        );
+      }
+    } else {
+      toast.error(
+        "Order confirmed, but the cart could not be cleared. Check Orders before retrying checkout."
+      );
+    }
+    if (cleanupSucceeded) completedAttemptRef.current = attempt.key;
+    if (attempt.snapshot.paymentMode === "cod") {
+      toast.success(
+        `Order placed! ₹${Number(
+          order.amountDueOnDelivery ?? attempt.snapshot.amountDueOnDelivery
+        ).toLocaleString()} due on delivery 🎉`
+      );
+    } else {
+      toast.success("Payment successful 🎉");
+    }
+    if (!cartStillMatches) {
+      toast("Your order is confirmed. A changed cart was preserved.");
+    }
+    channelRef.current?.postMessage({
+      type: "attempt-finished",
+      userId,
+      tabId: tabIdRef.current,
+      orderId: order._id,
+    });
+    router.push("/orders");
   };
+
+  const placeOrder = async () =>
+    runSingleFlight(submissionRef, async () => {
+      setLoading(true);
+      let activeAttempt = null;
+      let requestedSnapshot = null;
+      let recoveredServerAttempt = false;
+      let checkoutAPI = API;
+      try {
+        if (!validate()) return;
+        if (!authenticatedUserId) {
+          throw new Error("Your authenticated user ID is unavailable.");
+        }
+        assertCheckoutUser(authenticatedUserId);
+        checkoutAPI = createUserScopedApi(API, authenticatedUserId);
+
+        const addressDetails = {
+          doorNo,
+          houseName,
+          cross,
+          landmark,
+          city,
+          district,
+          state,
+          pincode,
+        };
+        // Use the backend-authoritative amount from the accepted quote
+        const amount =
+          paymentMode === "cod" ? Number(codAdvance) : Number(grandTotal);
+        const snapshot = createCheckoutSnapshot({
+          cart,
+          paymentMode,
+          address: buildAddress(),
+          addressDetails,
+          phone: phone.toString(),
+          destinationPin: pincode,
+          serviceMode: resolvedServiceMode,
+          requestedAmount: amount,
+          totalAmount: grandTotal,
+          advancePaid: paymentMode === "cod" ? codAdvance : 0,
+          amountDueOnDelivery:
+            paymentMode === "cod" ? codOnDelivery : 0,
+        });
+        requestedSnapshot = snapshot;
+
+        const lockResult = await withCheckoutLock(
+          authenticatedUserId,
+          async () => {
+            setOtherTabBusy(false);
+            channelRef.current?.postMessage({
+              type: "attempt-started",
+              userId: authenticatedUserId,
+              tabId: tabIdRef.current,
+            });
+            try {
+              const { attempt, created } = getOrCreateCheckoutAttempt(
+                authenticatedUserId,
+                snapshot
+              );
+              activeAttempt = attempt;
+              attemptRef.current = attempt;
+              setSavedAttempt(attempt);
+              if (
+                attempt.status === "reconciliation-required" ||
+                attempt.status === "client-error"
+              ) {
+                const blocked = new Error(
+                  checkoutErrorMessage({ code: attempt.lastErrorCode })
+                );
+                blocked.code = attempt.lastErrorCode;
+                throw blocked;
+              }
+
+              const completeOrder = (order) =>
+                completeConfirmedAttempt(
+                  authenticatedUserId,
+                  attempt,
+                  order
+                );
+
+              const reconcileBeforeRetry = async () => {
+                try {
+                  const order = await reconcileCheckoutOrder(checkoutAPI, attempt);
+                  if (order) {
+                    await completeOrder(order);
+                    return order;
+                  }
+                } catch (recoveryError) {
+                  console.warn("Order status recovery is pending:", recoveryError);
+                }
+                return null;
+              };
+
+              if (!created) {
+                const existingOrder = await reconcileBeforeRetry();
+                if (existingOrder) return;
+              }
+
+              if (attempt.kind === "cod") {
+                const updated = updateCheckoutAttempt(
+                  authenticatedUserId,
+                  attempt,
+                  { status: "submitting" }
+                );
+                activeAttempt = updated;
+                attemptRef.current = updated;
+                setSavedAttempt(updated);
+                await createPureCodOrder({
+                  api: checkoutAPI,
+                  attempt: updated,
+                  checkStock: created,
+                  onConfirmed: completeOrder,
+                });
+                return;
+              }
+
+              if (
+                attempt.razorpayPaymentId &&
+                !attempt.verified
+              ) {
+                throw new Error(
+                  "Payment status is awaiting backend/webhook reconciliation. Your attempt is saved; do not pay again."
+                );
+              }
+
+              if (attempt.verified && attempt.razorpayPaymentId) {
+                await finalizeOnlineCheckout({
+                  api: checkoutAPI,
+                  userId: authenticatedUserId,
+                  attempt,
+                  storage: undefined,
+                  onConfirmed: completeOrder,
+                });
+                return;
+              }
+
+              if (created) {
+                await checkoutAPI.post("/orders/check-stock", {
+                  items: attempt.snapshot.items,
+                });
+              }
+
+              const { data, attempt: updated } = await requestPaymentIntent({
+                api: checkoutAPI,
+                userId: authenticatedUserId,
+                attempt,
+              });
+              activeAttempt = updated;
+              attemptRef.current = updated;
+              setSavedAttempt(updated);
+
+              if (data.noPaymentRequired) {
+                const codAttempt = { ...updated, kind: "cod" };
+                const codSaved = updateCheckoutAttempt(
+                  authenticatedUserId,
+                  updated,
+                  { status: "submitting" }
+                );
+                activeAttempt = codSaved;
+                attemptRef.current = codSaved;
+                setSavedAttempt(codSaved);
+                await createPureCodOrder({
+                  api: checkoutAPI,
+                  attempt: codAttempt,
+                  checkStock: false,
+                  onConfirmed: (order) =>
+                    completeConfirmedAttempt(
+                      authenticatedUserId,
+                      codAttempt,
+                      order
+                    ),
+                });
+                return;
+              }
+              if (!data.id || !data.amount || !data.currency) {
+                throw new Error("Payment Order response is incomplete.");
+              }
+
+              const user =
+                typeof window !== "undefined"
+                  ? JSON.parse(localStorage.getItem("user") || "{}")
+                  : {};
+              if (typeof window === "undefined" || !window.Razorpay) {
+                throw new Error("Payment gateway failed to load. Please refresh.");
+              }
+
+              await new Promise((resolve) => {
+                let settled = false;
+                const finish = (result) => {
+                  if (settled) return;
+                  settled = true;
+                  resolve(result);
+                };
+                const options = {
+                  key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+                  amount: data.amount,
+                  currency: data.currency,
+                  order_id: data.id,
+                  name: "RouterKart",
+                  description:
+                    updated.snapshot.paymentMode === "cod"
+                      ? "COD Advance Payment"
+                      : "Order Payment",
+                  prefill: {
+                    name: user?.name || "Customer",
+                    email: user?.email || "customer@routerkart.in",
+                    contact:
+                      updated.snapshot.phone.replace(/\D/g, "").slice(-10) ||
+                      "9999999999",
+                  },
+                  notes: { address: "RouterKart Order" },
+                  image: "https://routerkart.in/favicon.png",
+                  theme: { color: "#FEE12B" },
+                  handler: async (response) => {
+                    try {
+                      const withPayment = updateCheckoutAttempt(
+                        authenticatedUserId,
+                        activeAttempt,
+                        {
+                          razorpayOrderId: response.razorpay_order_id,
+                          razorpayPaymentId: response.razorpay_payment_id,
+                          status: "verifying-payment",
+                        }
+                      );
+                      activeAttempt = withPayment;
+                      attemptRef.current = withPayment;
+                      setSavedAttempt(withPayment);
+                      await finalizeOnlineCheckout({
+                        api: checkoutAPI,
+                        userId: authenticatedUserId,
+                        attempt: withPayment,
+                        gateway: response,
+                        onConfirmed: completeOrder,
+                      });
+                      finish({ confirmed: true });
+                    } catch (error) {
+                      console.error("Payment confirmation recovery:", error);
+                      try {
+                        const latest = readCheckoutAttempt(authenticatedUserId);
+                        if (latest) {
+                          activeAttempt = updateCheckoutAttempt(
+                            authenticatedUserId,
+                            latest,
+                            {
+                              status: checkoutAttemptStatusForError(error),
+                              lastErrorCode:
+                                error?.response?.data?.code || error?.code || "",
+                            }
+                          );
+                          attemptRef.current = activeAttempt;
+                          setSavedAttempt(activeAttempt);
+                        }
+                      } catch (storageError) {
+                        console.error("Could not persist payment recovery state:", storageError);
+                      }
+                      toast.error(checkoutErrorMessage(error));
+                      finish({ recoverable: true });
+                    }
+                  },
+                  modal: {
+                    ondismiss: () => {
+                      try {
+                        const latest = readCheckoutAttempt(authenticatedUserId);
+                        if (latest) {
+                          activeAttempt = updateCheckoutAttempt(
+                            authenticatedUserId,
+                            latest,
+                            { status: "ready" }
+                          );
+                          attemptRef.current = activeAttempt;
+                          setSavedAttempt(activeAttempt);
+                        }
+                      } catch (error) {
+                        console.error("Could not persist dismissed checkout:", error);
+                      }
+                      toast.error("Payment cancelled. The same checkout attempt is saved.");
+                      finish({ dismissed: true });
+                    },
+                  },
+                };
+
+                try {
+                  const razorpay = new window.Razorpay(options);
+                  razorpay.on("payment.failed", (event) => {
+                    console.error("PAYMENT FAILED:", event.error);
+                    try {
+                      const latest = readCheckoutAttempt(authenticatedUserId);
+                      if (latest) {
+                        activeAttempt = updateCheckoutAttempt(
+                          authenticatedUserId,
+                          latest,
+                          { status: "payment-failed" }
+                        );
+                        attemptRef.current = activeAttempt;
+                        setSavedAttempt(activeAttempt);
+                      }
+                    } catch (error) {
+                      console.error("Could not persist payment failure:", error);
+                    }
+                    toast.error(
+                      event.error?.description ||
+                        "Payment failed. Retry this same checkout attempt."
+                    );
+                  });
+                  razorpay.open();
+                } catch (error) {
+                  finish({ error });
+                  throw error;
+                }
+              });
+            } finally {
+              channelRef.current?.postMessage({
+                type: "attempt-released",
+                userId: authenticatedUserId,
+                tabId: tabIdRef.current,
+              });
+            }
+          },
+          {
+            tabId: tabIdRef.current || createCheckoutAttemptKey(),
+          }
+        );
+
+        if (!lockResult.acquired) {
+          toast.error(
+            "Checkout is active in another tab. Return to that tab or retry after it closes."
+          );
+        }
+      } catch (error) {
+        console.error("CHECKOUT ERROR:", error?.response?.data || error);
+        const code = error?.response?.data?.code || error?.code;
+        const responseData = error?.response?.data || {};
+        if (activeAttempt && authenticatedUserId) {
+          try {
+            activeAttempt = updateCheckoutAttempt(
+              authenticatedUserId,
+              readCheckoutAttempt(authenticatedUserId) || activeAttempt,
+              {
+                ...(responseData.orderId && {
+                  orderId: String(responseData.orderId),
+                }),
+                ...(responseData.orderReference && {
+                  orderReference: responseData.orderReference,
+                }),
+                ...(responseData.razorpayOrderId && {
+                  razorpayOrderId: responseData.razorpayOrderId,
+                }),
+              }
+            );
+            attemptRef.current = activeAttempt;
+          } catch (storageError) {
+            console.error("Could not save backend recovery identifiers:", storageError);
+          }
+        }
+
+        const shouldReconcile =
+          [
+            "CHECKOUT_ATTEMPT_IN_PROGRESS",
+            "CHECKOUT_ATTEMPT_RECONCILIATION_REQUIRED",
+            "PAYMENT_INTENT_CONFLICT",
+            "PAYMENT_INTENT_RECOVERY_PENDING",
+            "RAZORPAY_RECEIPT_RECOVERY_PENDING",
+            "PAYMENT_RECONCILIATION_REQUIRED",
+          ].includes(code) ||
+          error?.response?.status === 503 ||
+          error?.response?.status === 409;
+        if (shouldReconcile && authenticatedUserId && requestedSnapshot) {
+          try {
+            const ordersResponse = await checkoutAPI.get("/orders");
+            if (code === "CHECKOUT_ATTEMPT_IN_PROGRESS") {
+              const recovered = recoverActiveCheckoutAttempt(
+                authenticatedUserId,
+                requestedSnapshot,
+                ordersResponse.data
+              );
+              if (recovered) {
+                activeAttempt = recovered;
+                attemptRef.current = recovered;
+                recoveredServerAttempt = true;
+              }
+            }
+            if (activeAttempt) {
+              const existingOrder = findAttemptOrder(
+                ordersResponse.data,
+                activeAttempt
+              );
+              if (isConfirmedPaymentOrder(existingOrder, activeAttempt)) {
+                await completeConfirmedAttempt(
+                  authenticatedUserId,
+                  activeAttempt,
+                  existingOrder
+                );
+                return;
+              }
+            }
+          } catch (recoveryError) {
+            console.error("Could not reconcile checkout Orders:", recoveryError);
+          }
+        }
+
+        if (
+          code === "CHECKOUT_ATTEMPT_IN_PROGRESS" &&
+          authenticatedUserId &&
+          requestedSnapshot
+        ) {
+          if (activeAttempt) reflectAttempt(activeAttempt);
+        }
+        const existing = activeAttempt || attemptRef.current;
+        if (existing && authenticatedUserId) {
+          try {
+            const latest =
+              readCheckoutAttempt(authenticatedUserId) || existing;
+            const retained = updateCheckoutAttempt(
+              authenticatedUserId,
+              latest,
+              {
+                status: recoveredServerAttempt
+                  ? "recovered"
+                  : checkoutAttemptStatusForError(error),
+                lastErrorCode:
+                  error?.response?.data?.code || error?.code || "",
+              }
+            );
+            reflectAttempt(retained);
+          } catch (storageError) {
+            console.error("Could not retain checkout attempt:", storageError);
+          }
+        }
+        toast.error(checkoutErrorMessage(error));
+      } finally {
+        setLoading(false);
+      }
+    });
 
   const inp = {
     width: "100%",
@@ -436,6 +970,14 @@ export default function Checkout() {
 
   // Don't render checkout until auth is verified
   if (!authChecked) return null;
+  if (authError || !authenticatedUserId) {
+    return (
+      <main style={{ padding: "48px 20px", textAlign: "center" }}>
+        <p>{authError || "Your account could not be verified for checkout."}</p>
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    );
+  }
 
   return (
     <div
@@ -826,7 +1368,7 @@ export default function Checkout() {
             )}
           </div>
 
-          {/* PAYMENT MODE */}
+          {/* SHIPPING QUOTE SECTION */}
           <div
             style={{
               background: "white",
@@ -860,6 +1402,197 @@ export default function Checkout() {
                 }}
               >
                 02
+              </div>
+              <h3
+                style={{
+                  fontWeight: "900",
+                  fontSize: "16px",
+                  color: "#111",
+                  margin: 0,
+                }}
+              >
+                Shipping &amp; Pricing
+              </h3>
+            </div>
+
+            {quoteLoading && (
+              <div style={{ textAlign: "center", padding: "20px 0", color: "#999" }}>
+                <p style={{ fontSize: "13px", fontWeight: "600" }}>
+                  ⏳ Calculating shipping...
+                </p>
+              </div>
+            )}
+
+            {quoteError && (
+              <div
+                style={{
+                  background: "#FEF2F2",
+                  border: "1px solid #FECACA",
+                  borderRadius: "8px",
+                  padding: "12px 16px",
+                  marginBottom: "12px",
+                }}
+              >
+                <p style={{ fontSize: "13px", color: "#DC2626", margin: 0, fontWeight: "600" }}>
+                  ❌ {quoteError}
+                </p>
+                <button
+                  onClick={requestShippingQuote}
+                  style={{
+                    marginTop: "8px",
+                    padding: "6px 16px",
+                    fontSize: "12px",
+                    fontWeight: "700",
+                    background: "#FEE12B",
+                    border: "none",
+                    borderRadius: "6px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Retry Quote
+                </button>
+              </div>
+            )}
+
+            {!quoteLoading && !quoteError && !shippingQuote && pincode.length === 6 && (
+              <div style={{ textAlign: "center", padding: "12px 0" }}>
+                <button
+                  onClick={requestShippingQuote}
+                  style={{
+                    padding: "10px 24px",
+                    fontSize: "13px",
+                    fontWeight: "700",
+                    background: "#FEE12B",
+                    border: "none",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Get Shipping Quote
+                </button>
+              </div>
+            )}
+
+            {!quoteLoading && !shippingQuote && pincode.length !== 6 && (
+              <p style={{ fontSize: "13px", color: "#999", textAlign: "center" }}>
+                Enter your 6-digit pincode to see shipping rates.
+              </p>
+            )}
+
+            {shippingQuote && (
+              <div>
+                <div
+                  style={{
+                    background: "#F7F7F5",
+                    borderRadius: "8px",
+                    padding: "14px 16px",
+                    marginBottom: "12px",
+                  }}
+                >
+                  {[
+                    ["Product Subtotal", `₹${subtotal.toLocaleString()}`, "#111"],
+                    ["Delivery Charge", deliveryCharge === 0 ? "FREE" : `₹${deliveryCharge.toLocaleString()}`, deliveryCharge === 0 ? "#22c55e" : "#111"],
+                    ...(codCharge > 0 ? [["COD Charge", `₹${codCharge.toLocaleString()}`, "#cc8800"]] : []),
+                    ...(codAdvance > 0 ? [
+                      ["Pay Now (Advance)", `₹${codAdvance.toLocaleString()}`, "#cc8800"],
+                      ["Pay on Delivery", `₹${codOnDelivery.toLocaleString()}`, "#22863a"],
+                    ] : []),
+                    ["Total", `₹${grandTotal.toLocaleString()}`, "#111"],
+                  ].map(([k, v, c]) => (
+                    <div
+                      key={k}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "13px",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      <span style={{ color: c, fontWeight: k === "Total" ? "900" : "600" }}>{k}</span>
+                      <span style={{ fontWeight: k === "Total" ? "900" : "800", color: c, fontSize: k === "Total" ? "15px" : "13px" }}>{v}</span>
+                    </div>
+                  ))}
+                </div>
+                {resolvedServiceMode && (
+                  <p style={{ fontSize: "11px", color: "#999", margin: "0 0 8px" }}>
+                    Shipping mode: <strong>{resolvedServiceMode}</strong>
+                    {shippingQuote.pricing?.delhiveryQuotedAmount != null && (
+                      <> (Delhivery: ₹{shippingQuote.pricing.delhiveryQuotedAmount})</>
+                    )}
+                  </p>
+                )}
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                    cursor: "pointer",
+                    padding: "8px 0",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={quoteAccepted}
+                    onChange={(e) => setQuoteAccepted(e.target.checked)}
+                    style={{
+                      accentColor: "#FEE12B",
+                      width: "16px",
+                      height: "16px",
+                      flexShrink: 0,
+                      marginTop: "2px",
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: "12px",
+                      color: "#555",
+                      fontWeight: "600",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    I accept the shipping quote of ₹{deliveryCharge.toLocaleString()} delivery
+                    {codCharge > 0 && ` + ₹${codCharge.toLocaleString()} COD charge`}
+                    {" "}for a total of ₹{grandTotal.toLocaleString()}
+                  </span>
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* PAYMENT MODE */}
+          <div
+            style={{
+              background: "white",
+              borderRadius: "12px",
+              padding: isMobile ? "20px 16px" : "28px",
+              boxShadow: "0 2px 16px rgba(0,0,0,0.05)",
+              border: "1px solid #ececec",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                marginBottom: "20px",
+              }}
+            >
+              <div
+                style={{
+                  width: "30px",
+                  height: "30px",
+                  background: "#FEE12B",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontWeight: "900",
+                  fontSize: "11px",
+                  color: "#111",
+                  flexShrink: 0,
+                }}
+              >
+                03
               </div>
               <h3
                 style={{
@@ -940,7 +1673,7 @@ export default function Checkout() {
             ))}
 
             {/* COD ALERT / INFO */}
-            {paymentMode === "cod" &&
+            {paymentMode === "cod" && shippingQuote &&
               (codAdvance > 0 ? (
                 <div
                   style={{
@@ -982,45 +1715,6 @@ export default function Checkout() {
                     </strong>{" "}
                     is collected at delivery.
                   </p>
-                  <div
-                    style={{
-                      background: "rgba(0,0,0,0.04)",
-                      borderRadius: "8px",
-                      padding: "10px 12px",
-                      marginBottom: "12px",
-                    }}
-                  >
-                    {[
-                      [
-                        "Order Total",
-                        `₹${grandTotal.toLocaleString()}`,
-                        "#111",
-                      ],
-                      [
-                        "Pay Now (Advance)",
-                        `₹${codAdvance.toLocaleString()}`,
-                        "#cc8800",
-                      ],
-                      [
-                        "Pay on Delivery",
-                        `₹${codOnDelivery.toLocaleString()}`,
-                        "#22863a",
-                      ],
-                    ].map(([k, v, c]) => (
-                      <div
-                        key={k}
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          fontSize: "13px",
-                          marginBottom: "4px",
-                        }}
-                      >
-                        <span style={{ color: c, fontWeight: "600" }}>{k}</span>
-                        <span style={{ fontWeight: "800", color: c }}>{v}</span>
-                      </div>
-                    ))}
-                  </div>
                   <label
                     style={{
                       display: "flex",
@@ -1236,14 +1930,31 @@ export default function Checkout() {
               <span
                 style={{
                   fontWeight: "700",
-                  color: delivery === 0 ? "#22c55e" : "#111",
+                  color: !shippingQuote ? "#999" : deliveryCharge === 0 ? "#22c55e" : "#111",
                 }}
               >
-                {delivery === 0 ? "FREE" : `₹${delivery}`}
+                {!shippingQuote
+                  ? "—"
+                  : deliveryCharge === 0 ? "FREE" : `₹${deliveryCharge.toLocaleString()}`}
               </span>
             </div>
 
-            {paymentMode === "cod" && codAdvance > 0 && (
+            {shippingQuote && codCharge > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  marginTop: "4px",
+                }}
+              >
+                <span style={{ color: "#cc8800", fontSize: "13px", fontWeight: "600" }}>COD Fee</span>
+                <span style={{ fontWeight: "700", color: "#cc8800" }}>
+                  ₹{codCharge.toLocaleString()}
+                </span>
+              </div>
+            )}
+
+            {shippingQuote && paymentMode === "cod" && codAdvance > 0 && (
               <>
                 <div
                   style={{
@@ -1294,7 +2005,7 @@ export default function Checkout() {
               </>
             )}
 
-            {paymentMode === "cod" && codAdvance === 0 && (
+            {shippingQuote && paymentMode === "cod" && codAdvance === 0 && (
               <>
                 <div
                   style={{
@@ -1349,7 +2060,7 @@ export default function Checkout() {
                   letterSpacing: "-0.5px",
                 }}
               >
-                ₹{grandTotal.toLocaleString()}
+                {shippingQuote ? `₹${grandTotal.toLocaleString()}` : "—"}
               </span>
             </div>
 
@@ -1376,10 +2087,30 @@ export default function Checkout() {
               </div>
             )}
 
+            {otherTabBusy && (
+              <div
+                style={{
+                  background: "#FEF3C7",
+                  border: "1px solid #F59E0B",
+                  borderRadius: "8px",
+                  padding: "10px 14px",
+                  fontSize: "13px",
+                  color: "#92400E",
+                  marginBottom: "16px",
+                  fontWeight: "600",
+                }}
+              >
+                ⚠️ Checkout is active in another tab.
+              </div>
+            )}
+
             <button
               onClick={placeOrder}
               disabled={
                 loading ||
+                !shippingQuote ||
+                !quoteAccepted ||
+                otherTabBusy ||
                 (paymentMode === "cod" && codAdvance > 0 && !codConfirmed)
               }
               style={{
@@ -1393,6 +2124,9 @@ export default function Checkout() {
                 fontSize: "15px",
                 cursor:
                   loading ||
+                  !shippingQuote ||
+                  !quoteAccepted ||
+                  otherTabBusy ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -1400,6 +2134,9 @@ export default function Checkout() {
                     : "pointer",
                 opacity:
                   loading ||
+                  !shippingQuote ||
+                  !quoteAccepted ||
+                  otherTabBusy ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -1417,6 +2154,8 @@ export default function Checkout() {
             >
               {loading
                 ? "Processing..."
+                : !shippingQuote
+                ? "Get Shipping Quote First"
                 : paymentMode === "cod"
                 ? codAdvance > 0
                   ? `Pay ₹${codAdvance.toLocaleString()} Advance →`
@@ -1424,7 +2163,7 @@ export default function Checkout() {
                 : `Pay ₹${grandTotal.toLocaleString()} →`}
             </button>
 
-            {paymentMode === "cod" && (
+            {shippingQuote && paymentMode === "cod" && (
               <p
                 style={{
                   textAlign: "center",
