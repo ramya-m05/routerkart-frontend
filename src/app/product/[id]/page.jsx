@@ -1,33 +1,29 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
+import { unstable_noStore as noStore } from "next/cache";
 import ProductClient from "./ProductClient";
+import { fetchProductResult } from "./fetchProduct";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   "https://routerhub-backend.onrender.com/api";
 
-async function getProduct(id) {
-  if (!id || typeof id !== "string") return null;
+/**
+ * Returns { status: "ok", product } | { status: "not_found" } | { status: "error" }.
+ * Only a genuine API 404 is "not_found"; transient failures are "error".
+ * cache() dedupes the call between generateMetadata and the page.
+ */
+const getProduct = cache(async (id) => {
+  if (!id || typeof id !== "string") return { status: "not_found" };
 
-  try {
-    const endpoint = API_BASE.endsWith("/api")
-      ? `${API_BASE}/products/${id}`
-      : `${API_BASE.replace(/\/$/, "")}/api/products/${id}`;
+  const endpoint = API_BASE.endsWith("/api")
+    ? `${API_BASE}/products/${id}`
+    : `${API_BASE.replace(/\/$/, "")}/api/products/${id}`;
 
-    const res = await fetch(endpoint, {
-      next: { revalidate: 60, tags: ["products", `product-${id}`] },
-    });
-
-    if (!res.ok) {
-      if (res.status === 404) return null;
-      return null;
-    }
-
-    return await res.json();
-  } catch (err) {
-    console.error("Error fetching product for metadata:", err);
-    return null;
-  }
-}
+  return fetchProductResult(endpoint, {
+    init: { next: { revalidate: 60, tags: ["products", `product-${id}`] } },
+  });
+});
 
 async function getProducts() {
   try {
@@ -59,9 +55,20 @@ function getProductCondition(product) {
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const id = resolvedParams?.id;
-  const product = await getProduct(id);
+  const result = await getProduct(id);
 
-  if (!product) {
+  if (result.status === "error") {
+    // Transient failure: do not advertise "Not Found"; the client will retry.
+    return {
+      title: "Product | RouterKart",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  if (result.status !== "ok") {
     return {
       title: "Product Not Found",
       description: "The requested networking product could not be found.",
@@ -71,6 +78,8 @@ export async function generateMetadata({ params }) {
       },
     };
   }
+
+  const product = result.product;
 
   const condition = getProductCondition(product);
 
@@ -120,14 +129,24 @@ export async function generateMetadata({ params }) {
 export default async function ProductPage({ params }) {
   const resolvedParams = await params;
   const id = resolvedParams?.id;
-  const [product, allProducts] = await Promise.all([
+  const [result, allProducts] = await Promise.all([
     getProduct(id),
     getProducts(),
   ]);
 
-  if (!product) {
+  if (result.status === "not_found") {
     notFound();
   }
+
+  if (result.status === "error") {
+    // Transient API failure (timeout, network, 5xx): never render Not Found.
+    // Opt this render out of caching so the failure is not served again, and
+    // let ProductClient run its existing client-side fetch/recovery.
+    noStore();
+    return <ProductClient initialProduct={null} initialAllProducts={allProducts} />;
+  }
+
+  const product = result.product;
 
   const condition = getProductCondition(product);
   let itemCondition;
