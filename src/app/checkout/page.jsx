@@ -284,10 +284,24 @@ export default function Checkout() {
       });
 
       // STEP 2: CREATE ORDER (RAZORPAY)
+      // The server saves the order (with delivery details) before payment, so a
+      // captured payment is never lost even if this page doesn't come back from the UPI app.
       const { data } = await API.post("/payment/create-order", {
         items: cart.map((i) => ({ productId: i._id, qty: i.qty })),
         paymentMode,
         amount,
+        address: fullAddress,
+        addressDetails: {
+          doorNo,
+          houseName,
+          cross,
+          landmark,
+          city,
+          district,
+          state,
+          pincode,
+        },
+        phone: phone.toString(),
       });
 
       const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
@@ -320,6 +334,10 @@ export default function Checkout() {
 
         // STEP 3: PAYMENT SUCCESS HANDLER
         handler: async function (response) {
+          // Once Razorpay calls this handler the money is taken. The server confirms the
+          // order from the payment (and from Razorpay's webhook), so never tell the
+          // customer the order failed from here.
+          let paymentConfirmed = false;
           try {
             const verifyRes = await API.post("/payment/verify", {
               razorpay_order_id: response.razorpay_order_id,
@@ -330,8 +348,9 @@ export default function Checkout() {
             if (!verifyRes.data?.verified) {
               throw new Error("Payment verification failed");
             }
+            paymentConfirmed = Boolean(verifyRes.data?.order);
 
-            // CREATE FINAL ORDER
+            // Confirms the order (if verify couldn't) and fills in delivery details
             await API.post("/orders", {
               items: cart.map((i) => ({
                 productId: i._id,
@@ -379,12 +398,18 @@ export default function Checkout() {
             router.push("/orders");
           } catch (err) {
             console.error("ORDER ERROR:", err.response?.data || err);
-            const msg = err.response?.data?.message;
-            if (msg?.includes("stock")) {
-              toast.error("Product is out of stock ❌");
+            clearCart();
+            if (paymentConfirmed) {
+              toast.success("Payment successful 🎉 Your order is confirmed.");
             } else {
-              toast.error(msg || "Order failed after payment");
+              toast(
+                `Payment received (ID ${response.razorpay_payment_id}). ` +
+                  "Your order will appear in My Orders within a few minutes. " +
+                  "If it doesn't, contact us with this payment ID.",
+                { duration: 12000, icon: "⏳" }
+              );
             }
+            router.push("/orders");
           }
         },
 
