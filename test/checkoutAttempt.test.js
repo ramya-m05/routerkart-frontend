@@ -512,7 +512,8 @@ test("successful payment callback does not complete before backend Order confirm
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(cartCleared, false);
-  assert.equal(finalOrderConfig, undefined);
+  // Backend /orders finds the paid Order by the attempt key (P0-2).
+  assert.equal(finalOrderConfig?.headers?.["Idempotency-Key"], attempt.key);
   finishOrder();
   await completion;
   assert.equal(cartCleared, true);

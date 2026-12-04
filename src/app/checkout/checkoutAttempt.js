@@ -85,6 +85,8 @@ export function createCheckoutSnapshot({
   totalAmount,
   advancePaid,
   amountDueOnDelivery,
+  quoteId,
+  quoteAcceptanceToken,
 }) {
   const sortedCart = [...(cart || [])].sort((a, b) =>
     String(a._id).localeCompare(String(b._id))
@@ -121,8 +123,38 @@ export function createCheckoutSnapshot({
     totalAmount: Number(totalAmount || 0),
     advancePaid: Number(advancePaid || 0),
     amountDueOnDelivery: Number(amountDueOnDelivery || 0),
+    // The accepted backend quote this checkout is priced from. Not part of
+    // sameCheckoutSnapshot: a re-quote for the same cart/address is the same checkout.
+    quoteId: String(quoteId || ""),
+    quoteAcceptanceToken: String(quoteAcceptanceToken || ""),
   };
   return snapshot;
+}
+
+// Backend codes meaning the accepted quote was rejected before any Order was
+// persisted, so the attempt may safely be rebound to a fresh quote.
+export const QUOTE_REJECTION_CODES = new Set([
+  "INVALID_QUOTE",
+  "QUOTE_NOT_FOUND",
+  "QUOTE_EXPIRED",
+  "QUOTE_INPUT_MISMATCH",
+  "QUOTE_AMOUNT_CHANGED",
+]);
+
+function hasBackendOrder(attempt) {
+  return Boolean(
+    attempt.orderId || attempt.razorpayOrderId || attempt.razorpayPaymentId
+  );
+}
+
+export function canRebindAttemptQuote(attempt) {
+  if (!attempt || hasBackendOrder(attempt)) return false;
+  if (!attempt.snapshot?.quoteId) return true;
+  if (attempt.status === "ready") return true;
+  return (
+    attempt.status === "recovery-required" &&
+    QUOTE_REJECTION_CODES.has(attempt.lastErrorCode)
+  );
 }
 
 export function sameCheckoutSnapshot(left, right) {
@@ -185,6 +217,23 @@ export function getOrCreateCheckoutAttempt(
       error.attempt = existing;
       throw error;
     }
+    const quoteChanged =
+      snapshot.quoteId &&
+      (existing.snapshot.quoteId !== snapshot.quoteId ||
+        existing.snapshot.quoteAcceptanceToken !== snapshot.quoteAcceptanceToken);
+    if (quoteChanged && canRebindAttemptQuote(existing)) {
+      // No backend Order is bound to this key yet: price it from the fresh quote.
+      const rebound = {
+        ...existing,
+        snapshot,
+        status: "ready",
+        lastErrorCode: "",
+        updatedAt: new Date().toISOString(),
+      };
+      targetStorage.setItem(key, JSON.stringify(rebound));
+      return { attempt: rebound, created: false };
+    }
+    // Otherwise keep the original quote: the backend Order is bound to it.
     return { attempt: existing, created: false };
   }
 
@@ -265,6 +314,8 @@ export function makeOrderPayload(snapshot, gateway = {}) {
       advancePaid: snapshot.advancePaid,
       amountDueOnDelivery: snapshot.amountDueOnDelivery,
     }),
+    quoteId: snapshot.quoteId || "",
+    quoteAcceptanceToken: snapshot.quoteAcceptanceToken || "",
     ...(gateway.razorpay_order_id && {
       razorpayOrderId: gateway.razorpay_order_id,
     }),
@@ -284,7 +335,17 @@ export function makePaymentIntentPayload(snapshot) {
     phone: snapshot.phone,
     destinationPin: snapshot.destinationPin,
     serviceMode: snapshot.serviceMode,
+    quoteId: snapshot.quoteId || "",
+    quoteAcceptanceToken: snapshot.quoteAcceptanceToken || "",
   };
+}
+
+/** Backend Order endpoints answer { success, order, idempotent }; return the Order. */
+export function unwrapOrderResponse(data) {
+  if (data && typeof data === "object" && data.order && typeof data.order === "object") {
+    return data.order;
+  }
+  return data;
 }
 
 export async function requestPaymentIntent({
@@ -447,7 +508,12 @@ export function recoverActiveCheckoutAttempt(
     userId: String(userId),
     key: String(order.checkoutAttemptId),
     kind,
-    snapshot,
+    // The backend Order is bound to its own quote; retries must reference it.
+    snapshot: {
+      ...snapshot,
+      quoteId: String(order.checkoutQuoteId || ""),
+      quoteAcceptanceToken: "",
+    },
     orderId: String(order._id),
     orderReference: order.orderReference || "",
     razorpayOrderId: order.razorpayOrderId || "",
@@ -563,6 +629,22 @@ export function checkoutErrorMessage(error) {
       "The confirmed Order does not match this checkout. Keep the attempt and request reconciliation.",
     CHECKOUT_ATTEMPT_SNAPSHOT_CONFLICT:
       "An unresolved checkout is bound to the original items and address. Restore it before continuing.",
+    INVALID_QUOTE:
+      "The shipping quote was missing. A fresh quote is being fetched; accept it and try again.",
+    QUOTE_NOT_FOUND:
+      "The shipping quote could not be verified. A fresh quote is being fetched; accept it and try again.",
+    QUOTE_EXPIRED:
+      "The shipping quote expired. A fresh quote is being fetched; accept it and try again.",
+    QUOTE_INPUT_MISMATCH:
+      "Your cart or address changed after quoting. A fresh quote is being fetched; accept it and try again.",
+    QUOTE_AMOUNT_CHANGED:
+      "The shipping price changed. Review and accept the fresh quote before paying.",
+    QUOTE_ALREADY_CONSUMED:
+      "This quote was already used. Check your Orders before trying again.",
+    PAYMENT_NOT_CONFIRMED:
+      "Your payment is still being confirmed. Do not pay again; check Orders shortly.",
+    CAPTURE_RECONCILIATION_REQUIRED:
+      "Your payment was received but the order needs a manual check. Do not pay again; we will contact you.",
   };
   if (messages[code]) return messages[code];
   if (status === 503) {
@@ -658,16 +740,19 @@ export async function finalizeOnlineCheckout({
       razorpay_order_id: gatewayOrderId,
       razorpay_payment_id: gatewayPaymentId,
     });
-    const config =
-      currentAttempt.snapshot.paymentMode === "cod"
-        ? idempotencyRequestConfig(currentAttempt)
-        : undefined;
-    const response = await api.post("/orders", payload, config);
-    if (!isConfirmedPaymentOrder(response.data, currentAttempt)) {
+    // The backend finds the paid Order by this attempt's Idempotency-Key for
+    // online and COD-advance checkouts alike.
+    const response = await api.post(
+      "/orders",
+      payload,
+      idempotencyRequestConfig(currentAttempt)
+    );
+    const order = unwrapOrderResponse(response.data);
+    if (!isConfirmedPaymentOrder(order, currentAttempt)) {
       throw new Error("The backend did not confirm the paid Order");
     }
-    if (onConfirmed) await onConfirmed(response.data);
-    return response.data;
+    if (onConfirmed) await onConfirmed(order);
+    return order;
   } catch (error) {
     try {
       const recovered = await reconcileCheckoutOrder(api, currentAttempt);
@@ -698,11 +783,12 @@ export async function createPureCodOrder({
     makeOrderPayload(attempt.snapshot),
     idempotencyRequestConfig(attempt)
   );
-  if (!isConfirmedPaymentOrder(response.data, attempt)) {
+  const order = unwrapOrderResponse(response.data);
+  if (!isConfirmedPaymentOrder(order, attempt)) {
     throw new Error("The backend did not confirm the COD Order");
   }
-  if (onConfirmed) await onConfirmed(response.data);
-  return response.data;
+  if (onConfirmed) await onConfirmed(order);
+  return order;
 }
 
 export const checkoutChannelName = CHECKOUT_CHANNEL;

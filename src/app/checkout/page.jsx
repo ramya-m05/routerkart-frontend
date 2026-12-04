@@ -20,6 +20,7 @@ import {
   findAttemptOrder,
   getOrCreateCheckoutAttempt,
   isConfirmedPaymentOrder,
+  QUOTE_REJECTION_CODES,
   readCheckoutAttempt,
   recoverActiveCheckoutAttempt,
   reconcileCheckoutOrder,
@@ -560,7 +561,12 @@ export default function Checkout() {
           advancePaid: paymentMode === "cod" ? codAdvance : 0,
           amountDueOnDelivery:
             paymentMode === "cod" ? codOnDelivery : 0,
+          quoteId: shippingQuote?.quoteId,
+          quoteAcceptanceToken: shippingQuote?.acceptanceToken,
         });
+        if (!snapshot.quoteId || !snapshot.quoteAcceptanceToken) {
+          throw new Error("The shipping quote is incomplete. Please wait for a fresh quote.");
+        }
         requestedSnapshot = snapshot;
 
         const lockResult = await withCheckoutLock(
@@ -850,6 +856,12 @@ export default function Checkout() {
         console.error("CHECKOUT ERROR:", error?.response?.data || error);
         const code = error?.response?.data?.code || error?.code;
         const responseData = error?.response?.data || {};
+        if (QUOTE_REJECTION_CODES.has(code)) {
+          // Drop the rejected quote and fetch a fresh one that must be re-accepted.
+          setShippingQuote(null);
+          setQuoteAccepted(false);
+          requestShippingQuote();
+        }
         if (activeAttempt && authenticatedUserId) {
           try {
             activeAttempt = updateCheckoutAttempt(
