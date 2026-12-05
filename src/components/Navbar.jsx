@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import API from "../services/api";
 
 function Navbar({ products = [] }) {
   const router = useRouter();
@@ -30,12 +31,34 @@ function Navbar({ products = [] }) {
   const cartCount = cart.reduce((s, i) => s + (i.qty || 1), 0);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing auth state from localStorage on navigation; required for SSR
-      setToken(localStorage.getItem("token"));
-      setRole(localStorage.getItem("role"));
-      setUserName(localStorage.getItem("userName") || "");
+    if (typeof window === "undefined") return;
+    const storedToken = localStorage.getItem("token");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing auth state from localStorage on navigation; required for SSR
+    setToken(storedToken);
+    setUserName(localStorage.getItem("userName") || "");
+    if (!storedToken) {
+      setRole(null);
+      return;
     }
+    let cancelled = false;
+    API.get("/users/profile")
+      .then((res) => {
+        if (cancelled) return;
+        const user = res.data || {};
+        const verifiedRole =
+          user.role === "admin" || user.isAdmin === true ? "admin" : "user";
+        setRole(verifiedRole);
+        if (user.name) setUserName(user.name);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err?.response?.status === 401) {
+          setRole(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [pathname]);
 
   useEffect(() => {

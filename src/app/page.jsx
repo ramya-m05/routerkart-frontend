@@ -1,4 +1,5 @@
 import HomeClient from "./HomeClient";
+import { sortProductsNewestFirst } from "../utils/productOrder";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -16,7 +17,7 @@ async function getProducts() {
 
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? sortProductsNewestFirst(data) : [];
   } catch (err) {
     console.error("Server fetch products error on homepage:", err);
     return [];

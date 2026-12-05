@@ -1,33 +1,106 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Navbar from "../components/Navbar";
 import API from "../services/api";
 import ProductCarousel from "../components/ProductCarousel";
 import HeroSlider from "../components/HeroSlider";
 import CategoryGrid from "../components/CategoryGrid";
+import EnquiryForm from "../components/EnquiryForm";
 import Footer from "../components/Footer";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { sortProductsNewestFirst } from "../utils/productOrder";
 
 export default function HomeClient({ initialProducts = [] }) {
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState(() =>
+    sortProductsNewestFirst(initialProducts)
+  );
+  const [isVerifiedAdmin, setIsVerifiedAdmin] = useState(false);
   const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!initialProducts || initialProducts.length === 0) {
       API.get("/products")
         .then((res) => {
-          setProducts(Array.isArray(res.data) ? res.data : []);
+          setProducts(
+            Array.isArray(res.data) ? sortProductsNewestFirst(res.data) : []
+          );
         })
         .catch((err) => {
           console.error("Client fetch products fallback failed:", err);
         });
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync sorted server initialProducts
+      setProducts(sortProductsNewestFirst(initialProducts));
     }
   }, [initialProducts]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const token = localStorage.getItem("token");
+    if (!token) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear admin button when logged out
+      setIsVerifiedAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    API.get("/users/profile")
+      .then((res) => {
+        if (cancelled) return;
+        const user = res.data || {};
+        const admin = user.role === "admin" || user.isAdmin === true;
+        setIsVerifiedAdmin(admin);
+      })
+      .catch(() => {
+        if (!cancelled) setIsVerifiedAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const orderedProducts = sortProductsNewestFirst(products);
+
   return (
     <div style={{ background: "#fff", fontFamily: "'DM Sans', sans-serif" }}>
-      <Navbar products={products} />
+      <Navbar products={orderedProducts} />
+
+      {isVerifiedAdmin && (
+        <div
+          style={{
+            background: "#111",
+            borderBottom: "1px solid #262626",
+            padding: isMobile ? "10px 16px" : "10px 40px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px",
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ color: "#bbb", fontSize: "12px", fontWeight: "600" }}>
+            ⚡ Signed in as Administrator
+          </span>
+          <Link
+            href="/admin"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 16px",
+              background: "#FEE12B",
+              color: "#111",
+              textDecoration: "none",
+              borderRadius: "8px",
+              fontSize: "13px",
+              fontWeight: "900",
+            }}
+          >
+            ⚙️ Admin Dashboard →
+          </Link>
+        </div>
+      )}
 
       <HeroSlider />
 
@@ -172,9 +245,11 @@ export default function HomeClient({ initialProducts = [] }) {
             <p style={labelStyle}>{section.tag}</p>
             <h2 style={titleStyle(isMobile)}>{section.title}</h2>
           </div>
-          <ProductCarousel products={products} />
+          <ProductCarousel products={orderedProducts} />
         </div>
       ))}
+
+      <EnquiryForm products={orderedProducts} source="homepage" />
 
       {/* FOOTER */}
       <Footer />

@@ -1,6 +1,13 @@
 "use client";
 
 import { createContext, useState, useEffect, useContext } from "react";
+import {
+  addItemToCartState,
+  buyNowCartState,
+  decreaseCartItemQty,
+  increaseCartItemQty,
+  updateCartItemQty,
+} from "./cartHelpers";
 
 export const CartContext = createContext(null);
 
@@ -33,64 +40,77 @@ export const CartProvider = ({ children }) => {
     }
   }, [cart, isInitialized]);
 
-  const addToCart = (product, quantity = 1) => {
-    setCart((prevCart) => {
-      const existing = prevCart.find((item) => item._id === product._id);
-      if (existing) {
-        return prevCart.map((item) =>
-          item._id === product._id
-            ? { ...item, qty: (item.qty || 1) + (Number(quantity) || 1) }
-            : item
-        );
-      } else {
-        return [
-          ...prevCart,
-          {
-            ...product,
-            _id: product._id,
-            name: product.name,
-            price: product.price,
-            image: product.image || (product.images && product.images[0]) || "",
-            stock: product.stock,
-            qty: Number(quantity) || 1,
-            advancePayment: product.advancePayment,
-            advanceAmount: product.advanceAmount,
-          },
-        ];
+  const persistCartImmediate = (nextCart) => {
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("cart", JSON.stringify(nextCart));
       }
+    } catch (e) {
+      console.error("Failed to persist cart immediately", e);
+    }
+  };
+
+  const addToCart = (product, quantity = 1) => {
+    let outcome = { status: "invalid", capped: false };
+    setCart((prevCart) => {
+      const result = addItemToCartState(prevCart, product, quantity);
+      outcome = { status: result.status, capped: result.capped };
+      if (result.cart !== prevCart) {
+        persistCartImmediate(result.cart);
+      }
+      return result.cart;
     });
+    return outcome;
+  };
+
+  const buyNowAdd = (product) => {
+    let outcome = { status: "invalid", capped: false };
+    setCart((prevCart) => {
+      const result = buyNowCartState(prevCart, product);
+      outcome = { status: result.status, capped: result.capped };
+      if (result.cart !== prevCart) {
+        persistCartImmediate(result.cart);
+      }
+      return result.cart;
+    });
+    return outcome;
   };
 
   const removeFromCart = (id) => {
-    setCart((prev) => prev.filter((item) => item._id !== id));
+    setCart((prev) => {
+      const next = prev.filter((item) => String(item._id) !== String(id));
+      persistCartImmediate(next);
+      return next;
+    });
   };
 
   const increaseQty = (id) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item._id === id ? { ...item, qty: (item.qty || 1) + 1 } : item
-      )
-    );
+    let capped = false;
+    setCart((prev) => {
+      const result = increaseCartItemQty(prev, id);
+      capped = result.capped;
+      if (result.cart !== prev) {
+        persistCartImmediate(result.cart);
+      }
+      return result.cart;
+    });
+    return { capped };
   };
 
   const decreaseQty = (id) => {
-    setCart((prev) =>
-      prev
-        .map((item) =>
-          item._id === id ? { ...item, qty: (item.qty || 1) - 1 } : item
-        )
-        .filter((item) => item.qty > 0)
-    );
+    setCart((prev) => {
+      const next = decreaseCartItemQty(prev, id);
+      persistCartImmediate(next);
+      return next;
+    });
   };
 
   const updateQuantity = (id, quantity) => {
-    if (quantity <= 0) {
-      removeFromCart(id);
-      return;
-    }
-    setCart((prev) =>
-      prev.map((item) => (item._id === id ? { ...item, qty: quantity } : item))
-    );
+    setCart((prev) => {
+      const next = updateCartItemQty(prev, id, quantity);
+      persistCartImmediate(next);
+      return next;
+    });
   };
 
   const clearCart = () => {
@@ -115,6 +135,7 @@ export const CartProvider = ({ children }) => {
         cart,
         setCart,
         addToCart,
+        buyNowAdd,
         increaseQty,
         decreaseQty,
         removeFromCart,

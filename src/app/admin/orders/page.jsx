@@ -26,18 +26,58 @@ export default function AdminOrders() {
   const [filterPayment, setFilterPayment] = useState("all");
   const [expandedId, setExpandedId] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
+  const [newlySeenIds, setNewlySeenIds] = useState(() => new Set());
 
-  /* Auth check */
+  /* Auth & role check (backend-verified) */
   useEffect(() => {
-    if (typeof window !== "undefined" && !localStorage.getItem("token")) {
-      router.push("/login");
+    if (typeof window === "undefined") return;
+    if (!localStorage.getItem("token")) {
+      router.replace("/admin/login");
+      return;
     }
+    let cancelled = false;
+    API.get("/users/profile")
+      .then((res) => {
+        if (cancelled) return;
+        const user = res.data || {};
+        if (user.role !== "admin" && user.isAdmin !== true) {
+          toast.error("Admin access required");
+          router.replace("/store");
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if ([401, 403].includes(err?.response?.status)) {
+          router.replace("/admin/login");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
+
+  const isConfirmedUnseen = (o) => {
+    const confirmed =
+      o.paymentConfirmationState === "confirmed" ||
+      (!o.paymentConfirmationState &&
+        (o.paymentMode === "cod" ||
+          ["paid", "advance_paid"].includes(o.paymentStatus)));
+    return confirmed && o.adminSeenAt === null;
+  };
 
   const fetchOrders = async () => {
     try {
       const res = await API.get("/orders/admin");
-      setOrders(Array.isArray(res.data) ? res.data : []);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setOrders(list);
+
+      const unseenIds = list.filter(isConfirmedUnseen).map((o) => String(o._id));
+      if (unseenIds.length > 0) {
+        setNewlySeenIds((prev) => new Set([...prev, ...unseenIds]));
+        API.post("/orders/admin/acknowledge", { orderIds: unseenIds }).catch(
+          (ackErr) => console.error("Failed to acknowledge orders:", ackErr)
+        );
+      }
     } catch (err) {
       toast.error("Failed to fetch orders");
       console.error(err);
@@ -211,7 +251,24 @@ export default function AdminOrders() {
                 <div style={styles.orderRow}>
                   {/* ID + DATE */}
                   <div style={{ minWidth: "130px" }}>
-                    <p style={styles.orderId}>#{shortId(order._id)}</p>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <p style={styles.orderId}>#{shortId(order._id)}</p>
+                      {newlySeenIds.has(String(order._id)) && (
+                        <span
+                          style={{
+                            fontSize: "9px",
+                            fontWeight: "900",
+                            padding: "2px 6px",
+                            borderRadius: "4px",
+                            background: "#ef4444",
+                            color: "#fff",
+                            letterSpacing: "0.6px",
+                          }}
+                        >
+                          NEW
+                        </span>
+                      )}
+                    </div>
                     <p style={styles.orderDate}>{formatDate(order.createdAt)}</p>
                   </div>
 

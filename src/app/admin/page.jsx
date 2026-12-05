@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { sortProductsNewestFirst } from "../../utils/productOrder";
+import AdminLeadsPanel from "../../components/AdminLeadsPanel";
 
 const DEFAULT_CATS = [
   "Router",
@@ -85,6 +87,18 @@ export default function AdminDashboard() {
   const [showCustomers, setShowCustomers] = useState(false);
   const [customerSearch, setCustomerSearch] = useState("");
 
+  /* ── leads & unseen orders ── */
+  const [unseenOrderCount, setUnseenOrderCount] = useState(0);
+  const [showLeads, setShowLeads] = useState(false);
+  const [enquiries, setEnquiries] = useState([]);
+  const [enquiryCounts, setEnquiryCounts] = useState({
+    total: 0,
+    new: 0,
+    contacted: 0,
+    closed: 0,
+  });
+  const [leadsLoading, setLeadsLoading] = useState(false);
+
   /* ── ui ── */
   const [loading, setLoading] = useState(true);
   const [formLoading, setFormLoading] = useState(false);
@@ -93,12 +107,35 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState({ totalProducts: 0, lowStock: 0 });
   const [sales, setSales] = useState({ revenue: 0, avgPrice: 0 });
 
-  /* ── auth check ── */
+  /* ── auth check (backend-verified role) ── */
   useEffect(() => {
     if (typeof window === "undefined") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrating categories from localStorage (external store) on mount
     setCategories(loadCats());
-    if (!localStorage.getItem("token")) router.push("/login");
+    const token = localStorage.getItem("token");
+    if (!token) {
+      router.replace("/admin/login");
+      return;
+    }
+    let cancelled = false;
+    API.get("/users/profile")
+      .then((res) => {
+        if (cancelled) return;
+        const user = res.data || {};
+        if (user.role !== "admin" && user.isAdmin !== true) {
+          toast.error("Admin access required");
+          router.replace("/store");
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if ([401, 403].includes(err?.response?.status)) {
+          router.replace("/admin/login");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   /* ── save categories on change ── */
@@ -111,7 +148,9 @@ export default function AdminDashboard() {
     try {
       setLoading(true);
       const res = await API.get("/products");
-      const arr = Array.isArray(res.data) ? res.data : [];
+      const arr = Array.isArray(res.data)
+        ? sortProductsNewestFirst(res.data)
+        : [];
       setProducts(arr);
 
       // stats
@@ -170,6 +209,87 @@ export default function AdminDashboard() {
     if (showCustomers && customers.length === 0) fetchCustomers();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- customers.length guard is intentional (only fetch once)
   }, [showCustomers]);
+
+  /* ── FETCH UNSEEN ORDER COUNT ── */
+  const fetchUnseenOrderCount = async () => {
+    try {
+      const res = await API.get("/orders/admin/unseen-count");
+      setUnseenOrderCount(Number(res.data?.unseenCount || 0));
+    } catch (err) {
+      console.error("UNSEEN ORDERS COUNT ERROR:", err?.response?.data || err?.message);
+    }
+  };
+
+  /* ── FETCH LEADS & ENQUIRIES ── */
+  const fetchEnquiries = async () => {
+    setLeadsLoading(true);
+    try {
+      const res = await API.get("/enquiries/admin");
+      const list = Array.isArray(res.data?.enquiries) ? res.data.enquiries : [];
+      setEnquiries(list);
+      if (res.data?.counts) {
+        setEnquiryCounts(res.data.counts);
+      } else {
+        setEnquiryCounts({
+          total: list.length,
+          new: list.filter((e) => (e.status || "new") === "new").length,
+          contacted: list.filter((e) => e.status === "contacted").length,
+          closed: list.filter((e) => e.status === "closed").length,
+        });
+      }
+    } catch (err) {
+      console.error("FETCH ENQUIRIES ERROR:", err?.response?.data || err?.message);
+      if (showLeads) toast.error("Failed to fetch enquiries");
+    } finally {
+      setLeadsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !localStorage.getItem("token")) return;
+    let cancelled = false;
+    API.get("/orders/admin/unseen-count")
+      .then((res) => {
+        if (!cancelled) setUnseenOrderCount(Number(res.data?.unseenCount || 0));
+      })
+      .catch((err) => {
+        console.error("UNSEEN ORDERS COUNT ERROR:", err?.response?.data || err?.message);
+      });
+    API.get("/enquiries/admin")
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res.data?.enquiries) ? res.data.enquiries : [];
+        setEnquiries(list);
+        if (res.data?.counts) {
+          setEnquiryCounts(res.data.counts);
+        }
+      })
+      .catch((err) => {
+        console.error("FETCH ENQUIRIES ERROR:", err?.response?.data || err?.message);
+      });
+    const timer = setInterval(fetchUnseenOrderCount, 30_000);
+    const onFocus = () => fetchUnseenOrderCount();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleEnquiryUpdated = (updated) => {
+    setEnquiries((prev) => {
+      const next = prev.map((e) => (e._id === updated._id ? updated : e));
+      setEnquiryCounts({
+        total: next.length,
+        new: next.filter((e) => (e.status || "new") === "new").length,
+        contacted: next.filter((e) => e.status === "contacted").length,
+        closed: next.filter((e) => e.status === "closed").length,
+      });
+      return next;
+    });
+  };
 
   /* ── CATEGORY MANAGEMENT ── */
   const handleAddCat = () => {
@@ -662,6 +782,49 @@ export default function AdminDashboard() {
               🚚 Delivery Settings
             </button>
             <button
+              onClick={() => {
+                setShowLeads((v) => {
+                  const next = !v;
+                  if (next) fetchEnquiries();
+                  return next;
+                });
+              }}
+              style={{
+                padding: "10px 16px",
+                background: showLeads
+                  ? "#FEE12B"
+                  : "rgba(255,255,255,0.08)",
+                color: showLeads ? "#111" : "white",
+                border: `1px solid ${
+                  showLeads ? "#FEE12B" : "rgba(255,255,255,0.15)"
+                }`,
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "13px",
+                fontWeight: "700",
+                fontFamily: "'DM Sans', sans-serif",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              <span>📩 Leads {showLeads ? "▲" : "▼"}</span>
+              {enquiryCounts.new > 0 && (
+                <span
+                  style={{
+                    background: "#ef4444",
+                    color: "#fff",
+                    fontSize: "11px",
+                    fontWeight: "900",
+                    padding: "1px 7px",
+                    borderRadius: "999px",
+                  }}
+                >
+                  {enquiryCounts.new}
+                </span>
+              )}
+            </button>
+            <button
               onClick={() => router.push("/admin/orders")}
               style={{
                 padding: "10px 16px",
@@ -673,9 +836,27 @@ export default function AdminDashboard() {
                 fontSize: "13px",
                 fontWeight: "700",
                 fontFamily: "'DM Sans', sans-serif",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
               }}
             >
-              📋 Orders
+              <span>📋 Orders</span>
+              {unseenOrderCount > 0 && (
+                <span
+                  aria-label={`${unseenOrderCount} new unseen orders`}
+                  style={{
+                    background: "#ef4444",
+                    color: "#fff",
+                    fontSize: "11px",
+                    fontWeight: "900",
+                    padding: "1px 7px",
+                    borderRadius: "999px",
+                  }}
+                >
+                  {unseenOrderCount}
+                </span>
+              )}
             </button>
             <button
               onClick={() => {
@@ -707,6 +888,17 @@ export default function AdminDashboard() {
           padding: isMobile ? "16px" : "28px 40px",
         }}
       >
+        {/* LEADS & ENQUIRIES PANEL */}
+        {showLeads && (
+          <AdminLeadsPanel
+            enquiries={enquiries}
+            counts={enquiryCounts}
+            loading={leadsLoading}
+            onRefresh={fetchEnquiries}
+            onEnquiryUpdated={handleEnquiryUpdated}
+          />
+        )}
+
         {/* CATEGORY PANEL */}
         {showCatPanel && (
           <div

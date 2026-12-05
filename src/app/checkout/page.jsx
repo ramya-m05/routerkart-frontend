@@ -30,6 +30,30 @@ import {
   withCheckoutLock,
   checkoutChannelName,
 } from "./checkoutAttempt";
+import {
+  checkPincodeStateMismatch,
+  isValidPincode,
+  lookupPincode,
+  resolveOffices,
+  matchStateName,
+} from "../../utils/pincodeLookup";
+import {
+  addressSignature,
+  attemptMatchesCart,
+  buildQuoteFingerprintContext,
+  cartItemsSignature,
+  clearCheckoutDraft,
+  isQuoteCurrentForCheckout,
+  readCheckoutDraft,
+  restoreAttemptCartItems,
+  saveCheckoutDraft,
+  shouldInvalidateAttemptForCartChange,
+  shouldPromptAddressSave,
+} from "./checkoutHelpers";
+
+const PIN_LOOKUP_DEBOUNCE_MS = 250;
+const AUTOFILL_BG = "#F0FDF4";
+const AUTOFILL_BORDER = "#86EFAC";
 
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -71,6 +95,13 @@ const INDIAN_STATES = [
 ];
 
 const VALID_SERVICE_MODES = new Set(["Surface", "Express"]);
+
+const autofillNoteStyle = {
+  fontSize: "11px",
+  color: "#15803d",
+  margin: "4px 0 0",
+  fontWeight: "600",
+};
 
 const lbl = {
   display: "block",
@@ -178,47 +209,309 @@ export default function Checkout() {
 
   // ── Shipping quote state (backend-authoritative pricing) ──
   const [shippingQuote, setShippingQuote] = useState(null);
+  const [quoteContext, setQuoteContext] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
   const [quoteAccepted, setQuoteAccepted] = useState(false);
   const quoteRequestRef = useRef(0);
+
+  // ── Checkout draft & saved address consent state ──
+  const draftHydratedRef = useRef(false);
+  const hydratedFromDraftRef = useRef(false);
+  const stateManuallyChosenRef = useRef(false);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [addressConsent, setAddressConsent] = useState({
+    declinedSignature: "",
+    savedSignature: "",
+    saving: false,
+  });
+  const [attemptRestoreState, setAttemptRestoreState] = useState({
+    restoring: false,
+    reconciling: false,
+    error: "",
+  });
+
+  // ── PIN code → city / district / state autofill ──
+  // idle | loading | resolved | choose | not_found | error
+  const [lookupStatus, setLookupStatus] = useState("idle");
+  const [lookupOffices, setLookupOffices] = useState([]);
+  const [autofilled, setAutofilled] = useState({
+    city: false,
+    district: false,
+    state: false,
+  });
+  const lookupTimerRef = useRef(null);
+  const lookupAbortRef = useRef(null);
+  const lookupRequestRef = useRef(0);
+  const lookupCacheRef = useRef(new Map());
+  const verifiedPinRef = useRef("");
+
+  useEffect(
+    () => () => {
+      clearTimeout(lookupTimerRef.current);
+      lookupAbortRef.current?.abort();
+    },
+    []
+  );
+
+  const cancelPincodeLookup = () => {
+    clearTimeout(lookupTimerRef.current);
+    lookupAbortRef.current?.abort();
+    lookupRequestRef.current += 1;
+  };
+
+  const applyLookupFields = (fields, { preserveManualState = false } = {}) => {
+    const flags = {};
+    if (fields.city) {
+      setCity(fields.city);
+      flags.city = true;
+    }
+    if (fields.district) {
+      setDistrict(fields.district);
+      flags.district = true;
+    }
+    if (fields.state && !(preserveManualState && stateManuallyChosenRef.current && state)) {
+      setState(fields.state);
+      flags.state = true;
+    }
+    setAutofilled((prev) => ({ ...prev, ...flags }));
+  };
+
+  const applyLookupResult = (result, { preserveManualState = true } = {}) => {
+    if (result.status === "ok") {
+      const resolved = resolveOffices(result.offices, INDIAN_STATES);
+      setLookupOffices(result.offices);
+      applyLookupFields(resolved, { preserveManualState });
+      setLookupStatus(resolved.needsChoice ? "choose" : "resolved");
+    } else if (result.status === "not_found") {
+      setLookupOffices([]);
+      setLookupStatus("not_found");
+    } else {
+      setLookupOffices([]);
+      setLookupStatus("error");
+    }
+  };
+
+  // Called only for customer edits of the PIN field (never for restored or
+  // saved-address values), so recovered checkout data is never overwritten.
+  const handlePincodeChange = (rawValue) => {
+    const digits = String(rawValue).replace(/\D/g, "").slice(0, 6);
+    if (digits === pincode) return;
+
+    cancelPincodeLookup();
+    setSelectedSavedAddressId("");
+
+    // The previous PIN's locality data no longer applies: clear city/district
+    // (and autofilled state), and drop any shipping quote for the old address.
+    if (pincode.length === 6) {
+      setCity("");
+      setDistrict("");
+      if (!stateManuallyChosenRef.current) {
+        setState("");
+      }
+      quoteRequestRef.current += 1;
+      setShippingQuote(null);
+      setQuoteContext(null);
+      setQuoteAccepted(false);
+      setQuoteError("");
+      setQuoteLoading(false);
+    }
+    setAutofilled({ city: false, district: false, state: false });
+    setLookupOffices([]);
+    verifiedPinRef.current = digits;
+    setPincode(digits);
+
+    if (!isValidPincode(digits)) {
+      // Incomplete, or a 6-digit value that cannot be an Indian PIN.
+      setLookupStatus(digits.length === 6 ? "not_found" : "idle");
+      return;
+    }
+
+    const cached = lookupCacheRef.current.get(digits);
+    if (cached) {
+      applyLookupResult(cached, { preserveManualState: true });
+      return;
+    }
+
+    setLookupStatus("loading");
+    const requestId = ++lookupRequestRef.current;
+    lookupTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      lookupAbortRef.current = controller;
+      const result = await lookupPincode(digits, { signal: controller.signal });
+      if (requestId !== lookupRequestRef.current || result.status === "aborted") {
+        return;
+      }
+      if (result.status === "ok" || result.status === "not_found") {
+        lookupCacheRef.current.set(digits, result);
+      }
+      applyLookupResult(result, { preserveManualState: true });
+    }, PIN_LOOKUP_DEBOUNCE_MS);
+  };
+
+  const handleLocalityChoice = (name) => {
+    const office = lookupOffices.find((o) => o.name === name);
+    if (!office) return;
+    const mappedState = matchStateName(office.state, INDIAN_STATES);
+    applyLookupFields(
+      {
+        city: office.name,
+        district: office.district,
+        state: mappedState,
+      },
+      { preserveManualState: true }
+    );
+    setLookupStatus("resolved");
+  };
+
+  const pinStateMismatch = checkPincodeStateMismatch(
+    lookupOffices,
+    state,
+    INDIAN_STATES,
+    pincode
+  );
+
+  // Quietly verify hydrated/saved 6-digit PINs so state/PIN mismatches are still caught
+  // without overwriting the user's saved city, district or state.
+  useEffect(() => {
+    if (!pincode || pincode.length !== 6) return;
+    if (!isValidPincode(pincode)) {
+      if (verifiedPinRef.current !== pincode) {
+        verifiedPinRef.current = pincode;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- mark invalid 6-digit prefilled PIN
+        setLookupStatus("not_found");
+        setLookupOffices([]);
+      }
+      return;
+    }
+    if (verifiedPinRef.current === pincode && lookupOffices.length > 0) return;
+    if (lookupStatus === "loading") return;
+
+    const cached = lookupCacheRef.current.get(pincode);
+    if (cached) {
+      verifiedPinRef.current = pincode;
+      if (cached.status === "ok") {
+        setLookupOffices(cached.offices);
+      } else if (cached.status === "not_found") {
+        setLookupStatus("not_found");
+      }
+      return;
+    }
+
+    verifiedPinRef.current = pincode;
+    let cancelled = false;
+    lookupPincode(pincode).then((result) => {
+      if (cancelled) return;
+      if (result.status === "ok" || result.status === "not_found") {
+        lookupCacheRef.current.set(pincode, result);
+      }
+      if (result.status === "ok") {
+        setLookupOffices(result.offices);
+      } else if (result.status === "not_found") {
+        setLookupOffices([]);
+        setLookupStatus("not_found");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pincode]);
 
   const reflectAttempt = (attempt) => {
     attemptRef.current = attempt;
     setSavedAttempt(attempt);
   };
 
-  // Restore persisted checkout attempt on auth
+  // Restore persisted checkout attempt (or navigation draft) on auth
   useEffect(() => {
     if (!authenticatedUserId) return;
     try {
       const attempt = readCheckoutAttempt(authenticatedUserId);
       /* eslint-disable react-hooks/set-state-in-effect -- hydrate controls from persisted checkout recovery data */
-      reflectAttempt(attempt);
-      if (attempt) {
-        const snapshot = attempt.snapshot;
-        setDoorNo(snapshot.addressDetails.doorNo || "");
-        setHouseName(snapshot.addressDetails.houseName || "");
-        setCross(snapshot.addressDetails.cross || "");
-        setLandmark(snapshot.addressDetails.landmark || "");
-        setCity(snapshot.addressDetails.city || "");
-        setDistrict(snapshot.addressDetails.district || "");
-        setState(snapshot.addressDetails.state || "");
-        setPincode(snapshot.addressDetails.pincode || "");
-        setPhone(snapshot.phone || "");
-        setPaymentMode(snapshot.paymentMode);
-        if (attempt.kind === "cod-advance") setCodConfirmed(true);
-        if (snapshot.displayItems?.length) {
-          setCart(snapshot.displayItems);
+      if (attempt && shouldInvalidateAttemptForCartChange(attempt, cart)) {
+        clearCheckoutAttempt(authenticatedUserId, attempt.key);
+        reflectAttempt(null);
+      } else {
+        reflectAttempt(attempt);
+        if (attempt) {
+          const snapshot = attempt.snapshot;
+          setDoorNo(snapshot.addressDetails.doorNo || "");
+          setHouseName(snapshot.addressDetails.houseName || "");
+          setCross(snapshot.addressDetails.cross || "");
+          setLandmark(snapshot.addressDetails.landmark || "");
+          setCity(snapshot.addressDetails.city || "");
+          setDistrict(snapshot.addressDetails.district || "");
+          setState(snapshot.addressDetails.state || "");
+          setPincode(snapshot.addressDetails.pincode || "");
+          setPhone(snapshot.phone || "");
+          setPaymentMode(snapshot.paymentMode);
+          if (attempt.kind === "cod-advance") setCodConfirmed(true);
+          if (snapshot.displayItems?.length && cart.length === 0) {
+            setCart(snapshot.displayItems);
+          }
+          draftHydratedRef.current = true;
+          return;
         }
       }
+
+      const draft = readCheckoutDraft(authenticatedUserId);
+      if (draft) {
+        hydratedFromDraftRef.current = true;
+        setDoorNo(draft.doorNo || "");
+        setHouseName(draft.houseName || "");
+        setCross(draft.cross || "");
+        setLandmark(draft.landmark || "");
+        setCity(draft.city || "");
+        setDistrict(draft.district || "");
+        setState(draft.state || "");
+        setPincode(draft.pincode || "");
+        setPhone(draft.phone || "");
+        if (draft.paymentMode) setPaymentMode(draft.paymentMode);
+        if (draft.selectedSavedAddressId) {
+          setSelectedSavedAddressId(draft.selectedSavedAddressId);
+        }
+      }
+      draftHydratedRef.current = true;
     } catch (error) {
       console.error("Failed to restore checkout attempt:", error);
       toast.error("Saved checkout recovery data could not be read. Do not start a new payment.");
+      draftHydratedRef.current = true;
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticatedUserId]);
+
+  // Persist delivery draft across navigation (Home / Store / Cart <-> Checkout)
+  useEffect(() => {
+    if (!authenticatedUserId || !draftHydratedRef.current) return;
+    saveCheckoutDraft(authenticatedUserId, {
+      doorNo,
+      houseName,
+      cross,
+      landmark,
+      city,
+      district,
+      state,
+      pincode,
+      phone,
+      paymentMode,
+      selectedSavedAddressId,
+    });
+  }, [
+    authenticatedUserId,
+    doorNo,
+    houseName,
+    cross,
+    landmark,
+    city,
+    district,
+    state,
+    pincode,
+    phone,
+    paymentMode,
+    selectedSavedAddressId,
+  ]);
 
   // Cross-tab checkout coordination
   useEffect(() => {
@@ -287,27 +580,78 @@ export default function Checkout() {
 
   // ── Backend-authoritative pricing via shipping quote ──
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const cartSignature = cartItemsSignature(cart);
+  const currentQuoteContext = buildQuoteFingerprintContext({
+    cartSignature,
+    doorNo,
+    houseName,
+    cross,
+    landmark,
+    city,
+    district,
+    state,
+    pincode,
+    phone,
+    paymentMode,
+  });
+  const currentQuoteKey = JSON.stringify(currentQuoteContext);
+  const unresolvedCartMismatch = Boolean(
+    savedAttempt && !attemptMatchesCart(savedAttempt, cart)
+  );
+  const quoteIsCurrent =
+    Boolean(shippingQuote) &&
+    isQuoteCurrentForCheckout(quoteContext, currentQuoteContext) &&
+    !pinStateMismatch.mismatch &&
+    lookupStatus !== "not_found";
 
   // These are derived from the accepted shipping quote when available
-  const deliveryCharge = shippingQuote?.pricing?.deliveryCharge ?? 0;
-  const codCharge = shippingQuote?.pricing?.codCharge ?? 0;
-  const grandTotal = shippingQuote
+  const deliveryCharge = quoteIsCurrent ? (shippingQuote?.pricing?.deliveryCharge ?? 0) : 0;
+  const codCharge = quoteIsCurrent ? (shippingQuote?.pricing?.codCharge ?? 0) : 0;
+  const grandTotal = quoteIsCurrent
     ? shippingQuote.pricing.totalOrderAmount
     : subtotal;
-  const codAdvance = shippingQuote?.pricing?.codAdvancePayable ?? 0;
-  const codOnDelivery = shippingQuote?.pricing?.remainingDueOnDelivery ?? 0;
-  const resolvedServiceMode = shippingQuote?.pricing?.serviceMode ?? "";
+  const codAdvance = quoteIsCurrent ? (shippingQuote?.pricing?.codAdvancePayable ?? 0) : 0;
+  const codOnDelivery = quoteIsCurrent ? (shippingQuote?.pricing?.remainingDueOnDelivery ?? 0) : 0;
+  const resolvedServiceMode = quoteIsCurrent ? (shippingQuote?.pricing?.serviceMode ?? "") : "";
 
   // Request shipping quote from backend when address fields change
   const requestShippingQuote = async () => {
     if (!authenticatedUserId || !pincode || pincode.length !== 6 || cart.length === 0) {
       return;
     }
+    if (pinStateMismatch.mismatch) {
+      setShippingQuote(null);
+      setQuoteContext(null);
+      setQuoteAccepted(false);
+      setQuoteError(pinStateMismatch.message);
+      return;
+    }
+    if (lookupStatus === "not_found") {
+      setShippingQuote(null);
+      setQuoteContext(null);
+      setQuoteAccepted(false);
+      setQuoteError("Please enter a valid 6-digit Indian PIN code.");
+      return;
+    }
+    const requestedContext = buildQuoteFingerprintContext({
+      cartSignature: cartItemsSignature(cart),
+      doorNo,
+      houseName,
+      cross,
+      landmark,
+      city,
+      district,
+      state,
+      pincode,
+      phone,
+      paymentMode,
+    });
     const requestId = ++quoteRequestRef.current;
     setQuoteLoading(true);
     setQuoteError("");
     setQuoteAccepted(false);
     setShippingQuote(null);
+    setQuoteContext(null);
     try {
       const response = await API.post("/shipping/quote", {
         items: cart.map((i) => ({ productId: i._id, qty: i.qty })),
@@ -325,9 +669,11 @@ export default function Checkout() {
       if (!returnedMode || !VALID_SERVICE_MODES.has(returnedMode)) {
         setQuoteError("Backend shipping quote did not provide a supported service mode (Surface / Express).");
         setShippingQuote(null);
+        setQuoteContext(null);
         return;
       }
       setShippingQuote(response.data);
+      setQuoteContext(requestedContext);
       setQuoteError("");
     } catch (err) {
       if (requestId !== quoteRequestRef.current) return;
@@ -340,6 +686,7 @@ export default function Checkout() {
         );
       }
       setShippingQuote(null);
+      setQuoteContext(null);
     } finally {
       if (requestId === quoteRequestRef.current) {
         setQuoteLoading(false);
@@ -347,16 +694,48 @@ export default function Checkout() {
     }
   };
 
-  // Trigger quote request when relevant fields change
+  // Invalidate outdated quote immediately if any quote fingerprint field or PIN/state validity changes
   useEffect(() => {
-    if (!authenticatedUserId || !pincode || pincode.length !== 6) return;
+    if (
+      shippingQuote &&
+      (!isQuoteCurrentForCheckout(quoteContext, currentQuoteContext) ||
+        pinStateMismatch.mismatch ||
+        lookupStatus === "not_found")
+    ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- invalidate stale quote before re-quoting
+      setShippingQuote(null);
+      setQuoteContext(null);
+      setQuoteAccepted(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    shippingQuote,
+    quoteContext,
+    currentQuoteKey,
+    pinStateMismatch.mismatch,
+    lookupStatus,
+  ]);
+
+  // Trigger quote request when fingerprint fields change and no current quote matches
+  useEffect(() => {
+    if (!authenticatedUserId || !pincode || pincode.length !== 6 || cart.length === 0) return;
+    // Wait for PIN autofill so the quote carries the final address details.
+    if (lookupStatus === "loading") return;
+    if (lookupStatus === "choose" && !city.trim()) return;
+    if (lookupStatus === "not_found" || pinStateMismatch.mismatch) return;
+    if (isQuoteCurrentForCheckout(quoteContext, currentQuoteContext)) return;
     // Debounce the quote request
     const timer = setTimeout(() => {
       requestShippingQuote();
     }, 600);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authenticatedUserId, pincode, paymentMode, cart.length]);
+  }, [
+    authenticatedUserId,
+    currentQuoteKey,
+    lookupStatus,
+    pinStateMismatch.mismatch,
+  ]);
 
   useEffect(() => {
     const fetchAddresses = async () => {
@@ -371,7 +750,7 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
-    if (savedAttempt || !addresses || addresses.length === 0) return;
+    if (savedAttempt || hydratedFromDraftRef.current || !addresses || addresses.length === 0) return;
     const defaultAddress =
       addresses.find((a) => a.isDefault) || addresses[0];
     if (!defaultAddress) return;
@@ -385,8 +764,204 @@ export default function Checkout() {
     setState(defaultAddress.state || "");
     setPincode(defaultAddress.pincode || "");
     setPhone(defaultAddress.phone || "");
+    setSelectedSavedAddressId(defaultAddress._id ? String(defaultAddress._id) : "");
+    stateManuallyChosenRef.current = false;
   }, [addresses, savedAttempt]);
 
+  const handleSelectSavedAddress = (addr) => {
+    if (!addr) return;
+    cancelPincodeLookup();
+    setSelectedSavedAddressId(addr._id ? String(addr._id) : "");
+    stateManuallyChosenRef.current = false;
+    verifiedPinRef.current = "";
+    setAutofilled({ city: false, district: false, state: false });
+    setLookupOffices([]);
+    setLookupStatus("idle");
+    setDoorNo(addr.doorNo || "");
+    setHouseName(addr.houseName || "");
+    setCross(addr.cross || "");
+    setLandmark(addr.landmark || "");
+    setCity(addr.city || "");
+    setDistrict(addr.district || "");
+    setState(addr.state || "");
+    setPincode(addr.pincode || "");
+    setPhone(addr.phone || "");
+  };
+
+  const handleUseNewAddress = () => {
+    cancelPincodeLookup();
+    setSelectedSavedAddressId("");
+    stateManuallyChosenRef.current = false;
+    verifiedPinRef.current = "";
+    setAutofilled({ city: false, district: false, state: false });
+    setLookupOffices([]);
+    setLookupStatus("idle");
+    setDoorNo("");
+    setHouseName("");
+    setCross("");
+    setLandmark("");
+    setCity("");
+    setDistrict("");
+    setState("");
+    setPincode("");
+    setPhone("");
+  };
+
+  const currentAddressCandidate = {
+    doorNo,
+    houseName,
+    cross,
+    landmark,
+    city,
+    district,
+    state,
+    pincode,
+    phone,
+  };
+  const currentAddressSig = addressSignature(currentAddressCandidate);
+  const isLoggedInCustomer = Boolean(
+    authenticatedUserId &&
+      typeof window !== "undefined" &&
+      localStorage.getItem("token")
+  );
+  const showAddressSavePrompt = shouldPromptAddressSave({
+    isAuthenticated: isLoggedInCustomer,
+    address: currentAddressCandidate,
+    savedAddresses: addresses,
+    declinedSignature: addressConsent.declinedSignature,
+    savedSignature: addressConsent.savedSignature,
+    pinMismatch: pinStateMismatch.mismatch,
+  });
+
+  const handleConsentSaveAddress = async () => {
+    if (!isLoggedInCustomer || addressConsent.saving) return;
+    if (pinStateMismatch.mismatch) {
+      toast.error(pinStateMismatch.message);
+      return;
+    }
+    setAddressConsent((prev) => ({ ...prev, saving: true }));
+    try {
+      const res = await API.post("/users/addresses", {
+        label: "Home",
+        doorNo: doorNo.trim(),
+        houseName: houseName.trim(),
+        cross: cross.trim(),
+        landmark: landmark.trim(),
+        city: city.trim(),
+        district: district.trim(),
+        state: state.trim(),
+        pincode: pincode.trim(),
+        phone: phone.trim(),
+        isDefault: !Array.isArray(addresses) || addresses.length === 0,
+      });
+      const updatedList = Array.isArray(res.data) ? res.data : addresses;
+      setAddresses(updatedList);
+      setAddressConsent((prev) => ({
+        ...prev,
+        savedSignature: currentAddressSig,
+        saving: false,
+      }));
+      toast.success("Address saved to your profile");
+    } catch (err) {
+      setAddressConsent((prev) => ({ ...prev, saving: false }));
+      toast.error(
+        err?.response?.data?.message || "Could not save address to your profile."
+      );
+    }
+  };
+
+  const handleDeclineSaveAddress = () => {
+    setAddressConsent((prev) => ({
+      ...prev,
+      declinedSignature: currentAddressSig,
+    }));
+  };
+
+  const handleRestoreAttemptItems = async () => {
+    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.restoring) return;
+    setAttemptRestoreState((prev) => ({ ...prev, restoring: true, error: "" }));
+    try {
+      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
+      const outcome = await restoreAttemptCartItems({
+        attempt: savedAttempt,
+        api: checkoutAPI,
+      });
+      if (!outcome.ok) {
+        setAttemptRestoreState((prev) => ({
+          ...prev,
+          restoring: false,
+          error: outcome.message,
+        }));
+        toast.error(outcome.message);
+        return;
+      }
+
+      setCart(outcome.items);
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("cart", JSON.stringify(outcome.items));
+        }
+      } catch (storageErr) {
+        console.error("Could not persist restored cart:", storageErr);
+      }
+
+      // Restore the original attempt's fulfillment details so snapshot & quote stay aligned
+      const snap = savedAttempt.snapshot;
+      if (snap?.addressDetails) {
+        setDoorNo(snap.addressDetails.doorNo || "");
+        setHouseName(snap.addressDetails.houseName || "");
+        setCross(snap.addressDetails.cross || "");
+        setLandmark(snap.addressDetails.landmark || "");
+        setCity(snap.addressDetails.city || "");
+        setDistrict(snap.addressDetails.district || "");
+        setState(snap.addressDetails.state || "");
+        setPincode(snap.addressDetails.pincode || "");
+      }
+      if (snap?.phone) setPhone(snap.phone);
+      if (snap?.paymentMode) setPaymentMode(snap.paymentMode);
+
+      // Invalidate any stale quote so subtotal and shipping recalculate cleanly
+      quoteRequestRef.current += 1;
+      setShippingQuote(null);
+      setQuoteContext(null);
+      setQuoteAccepted(false);
+      setQuoteError("");
+      setAttemptRestoreState({ restoring: false, reconciling: false, error: "" });
+      toast.success("Original attempt items restored. Recalculating shipping quote...");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Could not restore original attempt items.";
+      setAttemptRestoreState((prev) => ({ ...prev, restoring: false, error: msg }));
+      toast.error(msg);
+    }
+  };
+
+  const handleCheckAttemptStatus = async () => {
+    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.reconciling) return;
+    setAttemptRestoreState((prev) => ({ ...prev, reconciling: true, error: "" }));
+    try {
+      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
+      const confirmedOrder = await reconcileCheckoutOrder(checkoutAPI, savedAttempt);
+      if (confirmedOrder) {
+        await completeConfirmedAttempt(authenticatedUserId, savedAttempt, confirmedOrder);
+        return;
+      }
+      setAttemptRestoreState((prev) => ({
+        ...prev,
+        reconciling: false,
+        error:
+          "This payment attempt is still pending or unpaid. Restore the original items to retry, or check My Orders.",
+      }));
+    } catch (err) {
+      setAttemptRestoreState((prev) => ({
+        ...prev,
+        reconciling: false,
+        error: err?.response?.data?.message || err?.message || "Could not check attempt status.",
+      }));
+    }
+  };
 
   const validate = () => {
     if (!doorNo.trim()) {
@@ -409,12 +984,26 @@ export default function Checkout() {
       toast.error("Please enter a valid 6-digit pincode");
       return false;
     }
+    if (lookupStatus === "not_found") {
+      toast.error("This PIN code was not found. Please verify your PIN code.");
+      return false;
+    }
+    if (pinStateMismatch.mismatch) {
+      toast.error(pinStateMismatch.message);
+      return false;
+    }
     if (!phone.trim() || phone.length < 10) {
       toast.error("Please enter a valid 10-digit phone number");
       return false;
     }
-    if (!shippingQuote) {
-      toast.error("Please wait for shipping quote to load");
+    if (savedAttempt && !attemptMatchesCart(savedAttempt, cart)) {
+      toast.error(
+        "Your cart changed since a previous payment attempt was started. Please resolve it before paying."
+      );
+      return false;
+    }
+    if (!quoteIsCurrent) {
+      toast.error("Please wait for an updated shipping quote for your current cart and address.");
       return false;
     }
     if (!quoteAccepted) {
@@ -478,6 +1067,7 @@ export default function Checkout() {
 
     let cleanupSucceeded = false;
     if (cartHandled) {
+      clearCheckoutDraft(userId);
       try {
         clearCheckoutAttempt(userId, attempt.key);
         const remainingAttempt = readCheckoutAttempt(userId);
@@ -857,10 +1447,10 @@ export default function Checkout() {
         const code = error?.response?.data?.code || error?.code;
         const responseData = error?.response?.data || {};
         if (QUOTE_REJECTION_CODES.has(code)) {
-          // Drop the rejected quote and fetch a fresh one that must be re-accepted.
+          // Drop the rejected quote so a fresh one is requested and must be re-accepted.
           setShippingQuote(null);
+          setQuoteContext(null);
           setQuoteAccepted(false);
-          requestShippingQuote();
         }
         if (activeAttempt && authenticatedUserId) {
           try {
@@ -1003,48 +1593,113 @@ export default function Checkout() {
       <div
         style={{
           background: "#111",
-          padding: isMobile ? "28px 20px 22px" : "44px 40px 32px",
+          padding: isMobile ? "24px 20px 20px" : "36px 40px 28px",
           borderBottom: "4px solid #FEE12B",
         }}
       >
-        <div style={{ maxWidth: "1280px", margin: "0 auto" }}>
-          <p style={{ fontSize: "12px", marginBottom: "8px" }}>
-            <Link
-              href="/store"
+        <div
+          style={{
+            maxWidth: "1280px",
+            margin: "0 auto",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: isMobile ? "flex-start" : "flex-end",
+            flexDirection: isMobile ? "column" : "row",
+            gap: "14px",
+          }}
+        >
+          <div>
+            <p style={{ fontSize: "12px", marginBottom: "8px" }}>
+              <Link
+                href="/"
+                style={{
+                  color: "#FEE12B",
+                  textDecoration: "none",
+                  fontWeight: "700",
+                }}
+              >
+                Home
+              </Link>
+              <span style={{ margin: "0 8px", color: "#555" }}>/</span>
+              <Link
+                href="/store"
+                style={{
+                  color: "#FEE12B",
+                  textDecoration: "none",
+                  fontWeight: "700",
+                }}
+              >
+                Store
+              </Link>
+              <span style={{ margin: "0 8px", color: "#555" }}>/</span>
+              <Link
+                href="/cart"
+                style={{
+                  color: "#FEE12B",
+                  textDecoration: "none",
+                  fontWeight: "700",
+                }}
+              >
+                Cart
+              </Link>
+              <span style={{ margin: "0 8px", color: "#555" }}>/</span>
+              <span style={{ color: "#999" }}>Checkout</span>
+            </p>
+            <h1
               style={{
-                color: "#FEE12B",
-                textDecoration: "none",
-                fontWeight: "700",
+                color: "white",
+                fontSize: isMobile ? "32px" : "clamp(32px,5vw,56px)",
+                fontWeight: "900",
+                letterSpacing: "-1.5px",
+                margin: 0,
+                lineHeight: 1,
               }}
             >
-              Store
-            </Link>
-            <span style={{ margin: "0 8px", color: "#555" }}>/</span>
-            <Link
-              href="/cart"
+              Checkout
+            </h1>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/cart");
+                }
+              }}
               style={{
-                color: "#FEE12B",
-                textDecoration: "none",
+                padding: "9px 14px",
+                background: "rgba(255,255,255,0.08)",
+                color: "#fff",
+                border: "1px solid rgba(255,255,255,0.18)",
+                borderRadius: "8px",
+                fontSize: "13px",
                 fontWeight: "700",
+                cursor: "pointer",
+                fontFamily: "'DM Sans', sans-serif",
               }}
             >
-              Cart
+              ← Back
+            </button>
+            <Link
+              href="/"
+              style={{
+                padding: "9px 14px",
+                background: "#FEE12B",
+                color: "#111",
+                textDecoration: "none",
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: "800",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+              }}
+            >
+              🏠 Back to Home
             </Link>
-            <span style={{ margin: "0 8px", color: "#555" }}>/</span>
-            <span style={{ color: "#999" }}>Checkout</span>
-          </p>
-          <h1
-            style={{
-              color: "white",
-              fontSize: isMobile ? "32px" : "clamp(32px,5vw,56px)",
-              fontWeight: "900",
-              letterSpacing: "-1.5px",
-              margin: 0,
-              lineHeight: 1,
-            }}
-          >
-            Checkout
-          </h1>
+          </div>
         </div>
       </div>
 
@@ -1114,6 +1769,57 @@ export default function Checkout() {
                 Delivery Details
               </h3>
             </div>
+
+            {Array.isArray(addresses) && addresses.length > 0 && (
+              <div style={{ marginBottom: "18px" }}>
+                <p style={{ ...lbl, marginBottom: "8px" }}>Saved Addresses</p>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  {addresses.map((addr) => {
+                    const active = selectedSavedAddressId === String(addr._id);
+                    return (
+                      <button
+                        key={addr._id}
+                        type="button"
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        style={{
+                          padding: "8px 12px",
+                          borderRadius: "8px",
+                          border: `2px solid ${active ? "#111" : "#e5e5e5"}`,
+                          background: active ? "#FFFDF0" : "#fff",
+                          color: "#111",
+                          fontSize: "12px",
+                          fontWeight: "700",
+                          cursor: "pointer",
+                          textAlign: "left",
+                          fontFamily: "'DM Sans', sans-serif",
+                        }}
+                      >
+                        📍 {addr.label || "Address"} · {addr.city} ({addr.pincode})
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={handleUseNewAddress}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: "8px",
+                      border: `2px solid ${
+                        !selectedSavedAddressId ? "#111" : "#e5e5e5"
+                      }`,
+                      background: !selectedSavedAddressId ? "#F7F7F5" : "#fff",
+                      color: "#111",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      cursor: "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    + Use New Address
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* ROW 1 — Door No + House Name */}
             <div
@@ -1216,11 +1922,39 @@ export default function Checkout() {
                 <input
                   placeholder="e.g. 8th mile"
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  style={inp}
+                  onChange={(e) => {
+                    setCity(e.target.value);
+                    setAutofilled((prev) => ({ ...prev, city: false }));
+                  }}
+                  style={{
+                    ...inp,
+                    ...(autofilled.city
+                      ? { background: AUTOFILL_BG, borderColor: AUTOFILL_BORDER }
+                      : {}),
+                  }}
                   onFocus={onFocus}
                   onBlur={onBlur}
                 />
+                {autofilled.city && (
+                  <p style={autofillNoteStyle}>✓ Auto-filled from PIN code</p>
+                )}
+                {lookupStatus === "choose" && (
+                  <select
+                    aria-label="Choose your locality"
+                    value=""
+                    onChange={(e) => handleLocalityChoice(e.target.value)}
+                    style={{ ...inp, marginTop: "8px" }}
+                  >
+                    <option value="">
+                      {`Choose your locality (${lookupOffices.length} found for this PIN)`}
+                    </option>
+                    {lookupOffices.map((o) => (
+                      <option key={o.name} value={o.name}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
                 <label style={lbl}>
@@ -1229,11 +1963,22 @@ export default function Checkout() {
                 <input
                   placeholder="e.g. Bangalore Urban"
                   value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  style={inp}
+                  onChange={(e) => {
+                    setDistrict(e.target.value);
+                    setAutofilled((prev) => ({ ...prev, district: false }));
+                  }}
+                  style={{
+                    ...inp,
+                    ...(autofilled.district
+                      ? { background: AUTOFILL_BG, borderColor: AUTOFILL_BORDER }
+                      : {}),
+                  }}
                   onFocus={onFocus}
                   onBlur={onBlur}
                 />
+                {autofilled.district && (
+                  <p style={autofillNoteStyle}>✓ Auto-filled from PIN code</p>
+                )}
               </div>
             </div>
 
@@ -1244,8 +1989,20 @@ export default function Checkout() {
               </label>
               <select
                 value={state}
-                onChange={(e) => setState(e.target.value)}
-                style={inp}
+                onChange={(e) => {
+                  const chosen = e.target.value;
+                  stateManuallyChosenRef.current = Boolean(chosen);
+                  setState(chosen);
+                  setAutofilled((prev) => ({ ...prev, state: false }));
+                }}
+                style={{
+                  ...inp,
+                  ...(pinStateMismatch.mismatch
+                    ? { borderColor: "#e53e3e", background: "#FEF2F2" }
+                    : autofilled.state
+                    ? { background: AUTOFILL_BG, borderColor: AUTOFILL_BORDER }
+                    : {}),
+                }}
                 onFocus={onFocus}
                 onBlur={onBlur}
               >
@@ -1256,6 +2013,23 @@ export default function Checkout() {
                   </option>
                 ))}
               </select>
+              {pinStateMismatch.mismatch ? (
+                <p
+                  role="alert"
+                  style={{
+                    fontSize: "11px",
+                    color: "#dc2626",
+                    margin: "4px 0 0",
+                    fontWeight: "700",
+                  }}
+                >
+                  ⚠️ {pinStateMismatch.message}
+                </p>
+              ) : (
+                autofilled.state && (
+                  <p style={autofillNoteStyle}>✓ Auto-filled from PIN code</p>
+                )
+              )}
             </div>
 
             {/* ROW 4 — Pincode + Phone */}
@@ -1273,10 +2047,9 @@ export default function Checkout() {
                 <input
                   placeholder="6-digit pincode"
                   value={pincode}
-                  onChange={(e) => {
-                    if (e.target.value.length <= 6)
-                      setPincode(e.target.value.replace(/\D/g, ""));
-                  }}
+                  onChange={(e) => handlePincodeChange(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
                   maxLength={6}
                   style={{
                     ...inp,
@@ -1303,6 +2076,53 @@ export default function Checkout() {
                     }}
                   >
                     Enter 6-digit pincode
+                  </p>
+                )}
+                {lookupStatus === "loading" && (
+                  <p
+                    role="status"
+                    style={{
+                      fontSize: "11px",
+                      color: "#555",
+                      margin: "4px 0 0",
+                      fontWeight: "600",
+                    }}
+                  >
+                    ⏳ Looking up city, district and state…
+                  </p>
+                )}
+                {lookupStatus === "choose" && !city.trim() && (
+                  <p style={{ ...autofillNoteStyle, color: "#92400e" }}>
+                    Several localities share this PIN. Please choose yours in
+                    the City field.
+                  </p>
+                )}
+                {lookupStatus === "not_found" && (
+                  <p
+                    role="alert"
+                    style={{
+                      fontSize: "11px",
+                      color: "#e53e3e",
+                      margin: "4px 0 0",
+                      fontWeight: "600",
+                    }}
+                  >
+                    This PIN code was not found. Check the number, or enter
+                    your city, district and state manually.
+                  </p>
+                )}
+                {lookupStatus === "error" && (
+                  <p
+                    role="alert"
+                    style={{
+                      fontSize: "11px",
+                      color: "#b45309",
+                      margin: "4px 0 0",
+                      fontWeight: "600",
+                    }}
+                  >
+                    Couldn&apos;t look up this PIN code right now. Please enter
+                    your city, district and state manually.
                   </p>
                 )}
               </div>
@@ -1378,6 +2198,80 @@ export default function Checkout() {
                 </p>
               </div>
             )}
+
+            {/* SAVE NEW ADDRESS CONSENT (LOGGED-IN CUSTOMERS ONLY) */}
+            {showAddressSavePrompt && (
+              <div
+                style={{
+                  marginTop: "14px",
+                  padding: "12px 14px",
+                  background: "#FFFBEB",
+                  border: "1px solid #FDE68A",
+                  borderRadius: "8px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <p
+                  style={{
+                    fontSize: "13px",
+                    color: "#78350f",
+                    fontWeight: "700",
+                    margin: 0,
+                  }}
+                >
+                  Would you like to save this address to your profile for future orders?
+                </p>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={handleConsentSaveAddress}
+                    disabled={addressConsent.saving}
+                    style={{
+                      padding: "7px 14px",
+                      background: "#111",
+                      color: "#FEE12B",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "800",
+                      cursor: addressConsent.saving ? "not-allowed" : "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    {addressConsent.saving ? "Saving..." : "Yes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeclineSaveAddress}
+                    disabled={addressConsent.saving}
+                    style={{
+                      padding: "7px 14px",
+                      background: "#fff",
+                      color: "#333",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      cursor: "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    No
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {addressConsent.savedSignature &&
+              addressConsent.savedSignature === currentAddressSig && (
+                <p style={{ ...autofillNoteStyle, marginTop: "10px" }}>
+                  ✓ Address saved to your profile for future orders
+                </p>
+              )}
           </div>
 
           {/* SHIPPING QUOTE SECTION */}
@@ -1427,6 +2321,23 @@ export default function Checkout() {
               </h3>
             </div>
 
+            {pinStateMismatch.mismatch && (
+              <div
+                role="alert"
+                style={{
+                  background: "#FEF2F2",
+                  border: "1px solid #FECACA",
+                  borderRadius: "8px",
+                  padding: "12px 16px",
+                  marginBottom: "12px",
+                }}
+              >
+                <p style={{ fontSize: "13px", color: "#DC2626", margin: 0, fontWeight: "700" }}>
+                  ⚠️ {pinStateMismatch.message}
+                </p>
+              </div>
+            )}
+
             {quoteLoading && (
               <div style={{ textAlign: "center", padding: "20px 0", color: "#999" }}>
                 <p style={{ fontSize: "13px", fontWeight: "600" }}>
@@ -1435,7 +2346,7 @@ export default function Checkout() {
               </div>
             )}
 
-            {quoteError && (
+            {!pinStateMismatch.mismatch && quoteError && (
               <div
                 style={{
                   background: "#FEF2F2",
@@ -1466,7 +2377,12 @@ export default function Checkout() {
               </div>
             )}
 
-            {!quoteLoading && !quoteError && !shippingQuote && pincode.length === 6 && (
+            {!pinStateMismatch.mismatch &&
+              lookupStatus !== "not_found" &&
+              !quoteLoading &&
+              !quoteError &&
+              !quoteIsCurrent &&
+              pincode.length === 6 && (
               <div style={{ textAlign: "center", padding: "12px 0" }}>
                 <button
                   onClick={requestShippingQuote}
@@ -1485,13 +2401,13 @@ export default function Checkout() {
               </div>
             )}
 
-            {!quoteLoading && !shippingQuote && pincode.length !== 6 && (
+            {!quoteLoading && !quoteIsCurrent && pincode.length !== 6 && (
               <p style={{ fontSize: "13px", color: "#999", textAlign: "center" }}>
                 Enter your 6-digit pincode to see shipping rates.
               </p>
             )}
 
-            {shippingQuote && (
+            {quoteIsCurrent && shippingQuote && (
               <div>
                 <div
                   style={{
@@ -1685,7 +2601,7 @@ export default function Checkout() {
             ))}
 
             {/* COD ALERT / INFO */}
-            {paymentMode === "cod" && shippingQuote &&
+            {paymentMode === "cod" && quoteIsCurrent && shippingQuote &&
               (codAdvance > 0 ? (
                 <div
                   style={{
@@ -1816,18 +2732,43 @@ export default function Checkout() {
               border: "1px solid #ececec",
             }}
           >
-            <h3
+            <div
               style={{
-                fontWeight: "900",
-                fontSize: "16px",
-                color: "#111",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
                 margin: "0 0 18px",
                 paddingBottom: "14px",
                 borderBottom: "2px solid #111",
               }}
             >
-              Order Summary
-            </h3>
+              <h3
+                style={{
+                  fontWeight: "900",
+                  fontSize: "16px",
+                  color: "#111",
+                  margin: 0,
+                }}
+              >
+                Order Summary
+              </h3>
+              <Link
+                href="/cart"
+                style={{
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  color: "#111",
+                  background: "#FEE12B",
+                  padding: "6px 10px",
+                  borderRadius: "6px",
+                  textDecoration: "none",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ✏️ Edit Items
+              </Link>
+            </div>
 
             <div
               style={{
@@ -1942,16 +2883,16 @@ export default function Checkout() {
               <span
                 style={{
                   fontWeight: "700",
-                  color: !shippingQuote ? "#999" : deliveryCharge === 0 ? "#22c55e" : "#111",
+                  color: !quoteIsCurrent ? "#999" : deliveryCharge === 0 ? "#22c55e" : "#111",
                 }}
               >
-                {!shippingQuote
+                {!quoteIsCurrent
                   ? "—"
                   : deliveryCharge === 0 ? "FREE" : `₹${deliveryCharge.toLocaleString()}`}
               </span>
             </div>
 
-            {shippingQuote && codCharge > 0 && (
+            {quoteIsCurrent && codCharge > 0 && (
               <div
                 style={{
                   display: "flex",
@@ -1966,7 +2907,7 @@ export default function Checkout() {
               </div>
             )}
 
-            {shippingQuote && paymentMode === "cod" && codAdvance > 0 && (
+            {quoteIsCurrent && paymentMode === "cod" && codAdvance > 0 && (
               <>
                 <div
                   style={{
@@ -2017,7 +2958,7 @@ export default function Checkout() {
               </>
             )}
 
-            {shippingQuote && paymentMode === "cod" && codAdvance === 0 && (
+            {quoteIsCurrent && paymentMode === "cod" && codAdvance === 0 && (
               <>
                 <div
                   style={{
@@ -2072,7 +3013,7 @@ export default function Checkout() {
                   letterSpacing: "-0.5px",
                 }}
               >
-                {shippingQuote ? `₹${grandTotal.toLocaleString()}` : "—"}
+                {quoteIsCurrent ? `₹${grandTotal.toLocaleString()}` : "—"}
               </span>
             </div>
 
@@ -2116,13 +3057,115 @@ export default function Checkout() {
               </div>
             )}
 
+            {unresolvedCartMismatch && (
+              <div
+                role="alert"
+                style={{
+                  background: "#FEF2F2",
+                  border: "1px solid #FCA5A5",
+                  borderRadius: "8px",
+                  padding: "12px 14px",
+                  fontSize: "12px",
+                  color: "#7f1d1d",
+                  marginBottom: "16px",
+                }}
+              >
+                <p style={{ margin: "0 0 8px", fontWeight: "800" }}>
+                  ⚠️ Earlier payment attempt remains unresolved
+                </p>
+                <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
+                  An earlier payment attempt
+                  {savedAttempt?.orderReference
+                    ? ` (${savedAttempt.orderReference})`
+                    : ""}{" "}
+                  is still open, and your current cart differs from that attempt.
+                  Payment is blocked until the cart matches the unresolved attempt.
+                </p>
+                {attemptRestoreState.error && (
+                  <p
+                    style={{
+                      margin: "0 0 10px",
+                      padding: "8px 10px",
+                      background: "#fff",
+                      border: "1px solid #FECACA",
+                      borderRadius: "6px",
+                      color: "#991b1b",
+                      fontWeight: "700",
+                    }}
+                  >
+                    {attemptRestoreState.error}
+                  </p>
+                )}
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={handleRestoreAttemptItems}
+                    disabled={attemptRestoreState.restoring}
+                    style={{
+                      padding: "8px 12px",
+                      background: "#111",
+                      color: "#FEE12B",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "800",
+                      cursor: attemptRestoreState.restoring ? "not-allowed" : "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    {attemptRestoreState.restoring
+                      ? "Restoring Items..."
+                      : "Restore Original Attempt Items"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCheckAttemptStatus}
+                    disabled={attemptRestoreState.reconciling}
+                    style={{
+                      padding: "8px 10px",
+                      background: "#fff",
+                      color: "#333",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      cursor: attemptRestoreState.reconciling ? "not-allowed" : "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    {attemptRestoreState.reconciling
+                      ? "Checking..."
+                      : "Check Payment Status"}
+                  </button>
+                  <Link
+                    href="/orders"
+                    style={{
+                      padding: "8px 10px",
+                      background: "#fff",
+                      color: "#111",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      textDecoration: "none",
+                    }}
+                  >
+                    My Orders
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <button
               onClick={placeOrder}
               disabled={
                 loading ||
-                !shippingQuote ||
+                !quoteIsCurrent ||
                 !quoteAccepted ||
+                pinStateMismatch.mismatch ||
+                lookupStatus === "not_found" ||
                 otherTabBusy ||
+                unresolvedCartMismatch ||
                 (paymentMode === "cod" && codAdvance > 0 && !codConfirmed)
               }
               style={{
@@ -2136,9 +3179,12 @@ export default function Checkout() {
                 fontSize: "15px",
                 cursor:
                   loading ||
-                  !shippingQuote ||
+                  !quoteIsCurrent ||
                   !quoteAccepted ||
+                  pinStateMismatch.mismatch ||
+                  lookupStatus === "not_found" ||
                   otherTabBusy ||
+                  unresolvedCartMismatch ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -2146,9 +3192,12 @@ export default function Checkout() {
                     : "pointer",
                 opacity:
                   loading ||
-                  !shippingQuote ||
+                  !quoteIsCurrent ||
                   !quoteAccepted ||
+                  pinStateMismatch.mismatch ||
+                  lookupStatus === "not_found" ||
                   otherTabBusy ||
+                  unresolvedCartMismatch ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -2166,7 +3215,11 @@ export default function Checkout() {
             >
               {loading
                 ? "Processing..."
-                : !shippingQuote
+                : unresolvedCartMismatch
+                ? "Restore Attempt Items First"
+                : pinStateMismatch.mismatch
+                ? "Fix PIN / State Mismatch First"
+                : !quoteIsCurrent
                 ? "Get Shipping Quote First"
                 : paymentMode === "cod"
                 ? codAdvance > 0
@@ -2175,7 +3228,7 @@ export default function Checkout() {
                 : `Pay ₹${grandTotal.toLocaleString()} →`}
             </button>
 
-            {shippingQuote && paymentMode === "cod" && (
+            {quoteIsCurrent && paymentMode === "cod" && (
               <p
                 style={{
                   textAlign: "center",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import EnquiryForm from "../../components/EnquiryForm";
 
 const styles = {
   page: {
@@ -252,6 +253,8 @@ export default function Contact() {
         </div>
 
         <div style={styles.divider} />
+
+        <EnquiryForm source="contact" />
       </div>
     </div>
   );

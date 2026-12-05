@@ -436,7 +436,8 @@ export default function ProductDetails({
   const router = useRouter();
   const isMobile = useIsMobile();
 
-  const { cart, addToCart, increaseQty, decreaseQty } = useContext(CartContext);
+  const { cart, addToCart, buyNowAdd, increaseQty, decreaseQty } =
+    useContext(CartContext);
   const { wishlist, addToWishlist, removeFromWishlist } =
     useContext(WishlistContext);
 
@@ -1498,7 +1499,15 @@ export default function ProductDetails({
                         {cartItem.qty}
                       </span>
                       <button
-                        onClick={() => increaseQty(product._id)}
+                        onClick={() => {
+                          if (Number(cartItem.qty) >= Number(product.stock)) {
+                            toast.error(
+                              `Only ${product.stock} unit(s) available in stock`
+                            );
+                            return;
+                          }
+                          increaseQty(product._id);
+                        }}
                         style={{
                           width: "40px",
                           height: "40px",
@@ -1506,7 +1515,14 @@ export default function ProductDetails({
                           border: "none",
                           fontSize: "20px",
                           fontWeight: "900",
-                          cursor: "pointer",
+                          cursor:
+                            Number(cartItem.qty) >= Number(product.stock)
+                              ? "not-allowed"
+                              : "pointer",
+                          opacity:
+                            Number(cartItem.qty) >= Number(product.stock)
+                              ? 0.45
+                              : 1,
                         }}
                       >
                         +
@@ -1596,7 +1612,15 @@ export default function ProductDetails({
                   {!cartItem && (
                     <button
                       onClick={() => {
-                        addToCart({ ...product, qty });
+                        const chosenQty = Math.min(
+                          Math.max(1, Number(qty) || 1),
+                          Number(product.stock || 0)
+                        );
+                        if (chosenQty <= 0) {
+                          toast.error("This product is out of stock");
+                          return;
+                        }
+                        addToCart(product, chosenQty);
                         toast.success("Added to cart 🛒");
                       }}
                       style={{
@@ -1617,7 +1641,22 @@ export default function ProductDetails({
                   )}
                   <button
                     onClick={() => {
-                      addToCart({ ...product, qty });
+                      const maxStock = Number(product.stock || 0);
+                      if (maxStock <= 0) {
+                        toast.error("This product is out of stock");
+                        return;
+                      }
+                      if (cartItem) {
+                        if (Number(cartItem.qty || 0) >= maxStock) {
+                          toast(
+                            `Maximum available stock (${maxStock}) is already in your cart.`
+                          );
+                        } else {
+                          buyNowAdd(product);
+                        }
+                      } else {
+                        buyNowAdd(product);
+                      }
                       router.push("/checkout");
                     }}
                     style={{

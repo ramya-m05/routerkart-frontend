@@ -8,6 +8,7 @@ import Navbar from "../../components/Navbar";
 import { CartContext } from "../../context/CartContext";
 import { WishlistContext } from "../../context/WishlistContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { sortProductsNewestFirst } from "../../utils/productOrder";
 
 const CATEGORIES = [
   "All",
@@ -64,7 +65,9 @@ export default function StoreClient({ initialProducts = [] }) {
   const { cart, addToCart, increaseQty, decreaseQty } = useContext(CartContext);
   const { wishlist, addToWishlist, removeFromWishlist } =
     useContext(WishlistContext);
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState(() =>
+    sortProductsNewestFirst(initialProducts)
+  );
   const [selectedCategory, setSelectedCategory] = useState("All");
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -77,7 +80,9 @@ export default function StoreClient({ initialProducts = [] }) {
   const fetchProducts = async () => {
     try {
       const res = await API.get("/products");
-      setProducts(Array.isArray(res.data) ? res.data : []);
+      setProducts(
+        Array.isArray(res.data) ? sortProductsNewestFirst(res.data) : []
+      );
     } catch (err) {
       console.error("Store client fetch error:", err);
     } finally {
