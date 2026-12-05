@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { getLeadAttribution } from "../../utils/visitTracking";
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -95,6 +96,7 @@ export default function Signup() {
         email: email.trim().toLowerCase(),
         phone: phone.trim() || undefined,
         password,
+        attribution: getLeadAttribution(),
       });
 
       toast.success("Account created successfully");

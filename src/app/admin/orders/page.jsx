@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
+import LeadOrigin from "../../../components/LeadOrigin";
 
 const STATUS_CONFIG = {
   pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending" },
@@ -456,6 +457,7 @@ export default function AdminOrders() {
                       </div>
                     </div>
 
+                    {order.attribution && <LeadOrigin attribution={order.attribution} style={{ marginTop: "16px" }} />}
                     <ShipmentPanel
                       order={order}
                       onOrderUpdated={(updated) =>

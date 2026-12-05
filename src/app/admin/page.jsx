@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import AdminLeadsPanel from "../../components/AdminLeadsPanel";
+import SourceBadge from "../../components/SourceBadge";
 
 const DEFAULT_CATS = [
   "Router",
@@ -1339,7 +1340,7 @@ export default function AdminDashboard() {
                       borderBottom: "1px solid #eee",
                     }}
                   >
-                    {["Customer", "Email", "Phone", "Joined", "Orders"].map(
+                    {["Customer", "Email", "Phone", "Came from", "Joined", "Orders"].map(
                       (col) => (
                         <th
                           key={col}
@@ -1363,7 +1364,7 @@ export default function AdminDashboard() {
                   {filteredCustomers.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         style={{
                           textAlign: "center",
                           padding: "32px",
@@ -1442,6 +1443,20 @@ export default function AdminDashboard() {
                           }}
                         >
                           {c.phone ? `+91 ${c.phone}` : "—"}
+                        </td>
+                        <td style={{ padding: "12px 14px", fontSize: "12px", color: "#555" }}>
+                          {c.attribution ? (
+                            <>
+                              <SourceBadge source={c.attribution.source} />
+                              {(c.attribution.city || c.attribution.state) && (
+                                <div style={{ marginTop: "3px", color: "#888" }}>
+                                  {[c.attribution.city, c.attribution.state].filter(Boolean).join(", ")}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span style={{ color: "#ccc" }}>—</span>
+                          )}
                         </td>
                         <td
                           style={{

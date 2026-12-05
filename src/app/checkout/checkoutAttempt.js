@@ -1,3 +1,4 @@
+import { getLeadAttribution } from "../../utils/visitTracking";
 const STORAGE_PREFIX = "routerkart.checkout-attempt.v1:";
 const LOCK_PREFIX = "routerkart.checkout-lock.v1:";
 const CHECKOUT_CHANNEL = "routerkart-checkout";
@@ -363,7 +364,8 @@ export async function requestPaymentIntent({
   try {
     const response = await api.post(
       "/payment/create-order",
-      makePaymentIntentPayload(submitting.snapshot),
+      // attribution is for the admin only; it is not part of the checkout fingerprint
+      { ...makePaymentIntentPayload(submitting.snapshot), attribution: getLeadAttribution() },
       idempotencyRequestConfig(submitting)
     );
     if (!response.data?.noPaymentRequired && !response.data?.id) {
@@ -780,7 +782,7 @@ export async function createPureCodOrder({
   }
   const response = await api.post(
     "/orders",
-    makeOrderPayload(attempt.snapshot),
+    { ...makeOrderPayload(attempt.snapshot), attribution: getLeadAttribution() },
     idempotencyRequestConfig(attempt)
   );
   const order = unwrapOrderResponse(response.data);
