@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { isTokenExpired, clearSession } from "../../utils/auth";
+
+const LOGIN_FOR_CHECKOUT = "/login?returnTo=%2Fcheckout";
 
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -69,7 +72,15 @@ export default function Checkout() {
       try { return JSON.parse(localStorage.getItem("user")); } catch { return null; }
     })();
     if (!token || !user) {
-      router.replace("/login?returnTo=%2Fcheckout");
+      router.replace(LOGIN_FOR_CHECKOUT);
+      return;
+    }
+    // A login older than 7 days is rejected by the server, so ask for a fresh
+    // login now instead of after the customer has filled the form.
+    if (isTokenExpired(token)) {
+      clearSession();
+      toast.error("Your session has expired. Please log in again.");
+      router.replace(LOGIN_FOR_CHECKOUT);
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- auth gate: must set state in effect for SSR hydration
@@ -433,7 +444,12 @@ export default function Checkout() {
     } catch (err) {
       console.error("PAYMENT ERROR:", err.response?.data || err);
       const msg = err.response?.data?.message;
-      if (msg?.includes("stock")) {
+      if (err.response?.status === 401) {
+        // No payment has been taken yet: create-order failed before Razorpay opened.
+        clearSession();
+        toast.error("Your session has expired. Please log in again — your cart is saved.");
+        router.replace(LOGIN_FOR_CHECKOUT);
+      } else if (msg?.includes("stock")) {
         toast.error("Some items are out of stock ❌");
       } else {
         toast.error(msg || "Payment initialization failed");
