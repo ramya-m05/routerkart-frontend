@@ -387,11 +387,23 @@ export default function Checkout() {
     if (verifiedPinRef.current === pincode && lookupOffices.length > 0) return;
     if (lookupStatus === "loading") return;
 
+    // Saved addresses created before state was stored have no state. Fill it
+    // only while it is still empty and the PIN maps to exactly one state;
+    // never overwrite a restored or customer-chosen value.
+    const fillMissingState = (offices) => {
+      if (state || stateManuallyChosenRef.current) return;
+      const resolvedState = resolveOffices(offices, INDIAN_STATES).state;
+      if (!resolvedState) return;
+      setState((prev) => prev || resolvedState);
+      setAutofilled((prev) => ({ ...prev, state: true }));
+    };
+
     const cached = lookupCacheRef.current.get(pincode);
     if (cached) {
       verifiedPinRef.current = pincode;
       if (cached.status === "ok") {
         setLookupOffices(cached.offices);
+        fillMissingState(cached.offices);
       } else if (cached.status === "not_found") {
         setLookupStatus("not_found");
       }
@@ -407,6 +419,7 @@ export default function Checkout() {
       }
       if (result.status === "ok") {
         setLookupOffices(result.offices);
+        fillMissingState(result.offices);
       } else if (result.status === "not_found") {
         setLookupOffices([]);
         setLookupStatus("not_found");
@@ -2812,7 +2825,10 @@ export default function Checkout() {
                         flexShrink: 0,
                       }}
                       onError={(e) => {
-                        e.target.src = "/placeholder.png";
+                        // Swap to the fallback once; if it also fails, stop instead of retrying forever.
+                        if (e.currentTarget.dataset.fallback) return;
+                        e.currentTarget.dataset.fallback = "1";
+                        e.currentTarget.src = "/placeholder.png";
                       }}
                     />
                     <div style={{ minWidth: 0 }}>
