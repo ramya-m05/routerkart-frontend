@@ -60,11 +60,22 @@ function readCampaign() {
   };
 }
 
-/** Where this browsing session started. Fixed on the first page of the tab session. */
+/** A new campaign link or outside referral mid-session starts a new session (as GA does). */
+function arrivedFromNewSource(session) {
+  const campaign = readCampaign();
+  const hasCampaign = Object.values(campaign).some(Boolean);
+  if (hasCampaign && ["utmSource", "utmMedium", "utmCampaign", "gclid", "fbclid"].some((k) => campaign[k] !== (session[k] || ""))) {
+    return true;
+  }
+  const referrer = document.referrer || "";
+  return isExternalReferrer(referrer) && referrer !== session.referrer;
+}
+
+/** Where this browsing session started: kept for the tab session unless a new source arrives. */
 export function getSession() {
   if (typeof window === "undefined") return null;
   let session = readJson(sessionStorage, SESSION_KEY);
-  if (!session?.id) {
+  if (!session?.id || arrivedFromNewSource(session)) {
     session = {
       id: randomId("s"),
       referrer: document.referrer || "",
