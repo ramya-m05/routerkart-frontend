@@ -618,13 +618,21 @@ export default function Checkout() {
     lookupStatus !== "not_found";
 
   // These are derived from the accepted shipping quote when available
-  const deliveryCharge = quoteIsCurrent ? (shippingQuote?.pricing?.deliveryCharge ?? 0) : 0;
-  const codCharge = quoteIsCurrent ? (shippingQuote?.pricing?.codCharge ?? 0) : 0;
+  // The accepted-quote API returns the pricing snapshot (totalAmount / advancePaid /
+  // amountDueOnDelivery); older responses used totalOrderAmount / codAdvancePayable /
+  // remainingDueOnDelivery. Read either, and never hand undefined to toLocaleString.
+  const pricing = quoteIsCurrent ? (shippingQuote?.pricing ?? {}) : {};
+  const toAmount = (...values) => {
+    const found = values.find((v) => v !== undefined && v !== null && Number.isFinite(Number(v)));
+    return found === undefined ? undefined : Number(found);
+  };
+  const deliveryCharge = toAmount(pricing.deliveryCharge) ?? 0;
+  const codCharge = toAmount(pricing.codCharge) ?? 0;
   const grandTotal = quoteIsCurrent
-    ? shippingQuote.pricing.totalOrderAmount
+    ? toAmount(pricing.totalAmount, pricing.totalOrderAmount) ?? subtotal + deliveryCharge + codCharge
     : subtotal;
-  const codAdvance = quoteIsCurrent ? (shippingQuote?.pricing?.codAdvancePayable ?? 0) : 0;
-  const codOnDelivery = quoteIsCurrent ? (shippingQuote?.pricing?.remainingDueOnDelivery ?? 0) : 0;
+  const codAdvance = toAmount(pricing.advancePaid, pricing.codAdvancePayable) ?? 0;
+  const codOnDelivery = toAmount(pricing.amountDueOnDelivery, pricing.remainingDueOnDelivery) ?? 0;
   const resolvedServiceMode = quoteIsCurrent ? (shippingQuote?.pricing?.serviceMode ?? "") : "";
 
   // Request shipping quote from backend when address fields change
