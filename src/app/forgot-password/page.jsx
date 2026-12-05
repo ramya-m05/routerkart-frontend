@@ -26,6 +26,8 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [emailErr, setEmailErr] = useState("");
   const [otp, setOtp] = useState("");
+  // One-time token from verify-otp; kept in memory only and required to set the new password.
+  const [resetToken, setResetToken] = useState("");
   const [newPass, setNewPass] = useState("");
   const [confirmP, setConfirmP] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -128,8 +130,9 @@ export default function ForgotPassword() {
         otp: otp.trim(),
       });
 
+      setResetToken(res.data?.resetToken || "");
       if (typeof window !== "undefined") {
-        localStorage.setItem("resetToken", res.data.resetToken);
+        localStorage.removeItem("resetToken"); // older builds stored it here
       }
 
       toast.success("OTP verified successfully ✅");
@@ -157,12 +160,14 @@ export default function ForgotPassword() {
       await API.post("/auth/forgot-password/reset", {
         email: email.trim().toLowerCase(),
         newPassword: newPass,
+        resetToken,
       });
 
+      setResetToken("");
       toast.success("Password reset successful 🎉");
       setStep(STEP.DONE);
     } catch (err) {
-      console.error("RESET ERROR FULL:", err);
+      console.error("Password reset failed:", err.response?.status);
       toast.error(err.response?.data?.message || "Reset failed");
     } finally {
       setLoading(false);
