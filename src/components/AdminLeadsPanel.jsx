@@ -3,6 +3,8 @@
 import { useState, useMemo } from "react";
 import API from "../services/api";
 import toast from "react-hot-toast";
+import Link from "next/link";
+import SourceBadge from "./SourceBadge";
 
 const STATUS_BADGE = {
   new: { label: "New", color: "#b91c1c", bg: "#FEF2F2", border: "#FECACA" },
@@ -14,6 +16,13 @@ const STATUS_BADGE = {
   },
   closed: { label: "Closed", color: "#15803d", bg: "#F0FDF4", border: "#BBF7D0" },
 };
+
+function leadOrigin(item) {
+  const a = item.attribution || {};
+  const place = [a.city, a.state].filter(Boolean).join(", ");
+  const campaign = a.utmCampaign ? `campaign "${a.utmCampaign}"` : "";
+  return { a, place, campaign };
+}
 
 const TYPE_LABEL = {
   bulk_order: "Bulk Order",
@@ -48,7 +57,9 @@ export default function AdminLeadsPanel({
         item.phone?.toLowerCase().includes(q) ||
         item.company?.toLowerCase().includes(q) ||
         productText.toLowerCase().includes(q) ||
-        item.message?.toLowerCase().includes(q)
+        item.message?.toLowerCase().includes(q) ||
+        item.attribution?.source?.toLowerCase().includes(q) ||
+        item.attribution?.city?.toLowerCase().includes(q)
       );
     });
   }, [enquiries, statusFilter, search]);
@@ -238,6 +249,7 @@ export default function AdminLeadsPanel({
             const contextProduct =
               item.productName || item.productId?.name || "";
             const isBusy = updatingId === item._id;
+            const origin = leadOrigin(item);
 
             return (
               <div
@@ -314,6 +326,35 @@ export default function AdminLeadsPanel({
                       {item.phone && item.email && <> · </>}
                       {item.email && <>{item.email}</>}
                       {item.company && <> · {item.company}</>}
+                    </p>
+                    <p
+                      style={{
+                        margin: "6px 0 0",
+                        fontSize: "12px",
+                        color: "#555",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span style={{ color: "#999" }}>Came from</span>
+                      <SourceBadge source={origin.a.source} />
+                      {origin.place && <span>{origin.place}</span>}
+                      {origin.a.landingPage && (
+                        <span style={{ color: "#888" }}>
+                          · landed on <code style={{ fontSize: "11px" }}>{origin.a.landingPage}</code>
+                        </span>
+                      )}
+                      {origin.campaign && <span style={{ color: "#888" }}>· {origin.campaign}</span>}
+                      {origin.a.visitorId && (
+                        <Link
+                          href={`/admin/visitors?visitor=${encodeURIComponent(origin.a.visitorId)}`}
+                          style={{ color: "#1a56db", fontWeight: 700 }}
+                        >
+                          · pages viewed
+                        </Link>
+                      )}
                     </p>
                   </div>
 

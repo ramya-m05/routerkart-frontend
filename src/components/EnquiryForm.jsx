@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import API from "../services/api";
+import { getLeadAttribution } from "../utils/visitTracking";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../hooks/useIsMobile";
 
@@ -106,6 +107,7 @@ export default function EnquiryForm({
         message: cleanMessage,
         source,
         idempotencyKey: idempotencyKeyRef.current,
+        attribution: getLeadAttribution(),
       });
       setSubmittedEnquiry(res.data?.enquiry || { name: cleanName });
       toast.success(

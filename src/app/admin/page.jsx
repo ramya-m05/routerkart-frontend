@@ -825,6 +825,22 @@ export default function AdminDashboard() {
               )}
             </button>
             <button
+              onClick={() => router.push("/admin/visitors")}
+              style={{
+                padding: "10px 16px",
+                background: "rgba(255,255,255,0.08)",
+                color: "white",
+                border: "1px solid rgba(255,255,255,0.15)",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontSize: "13px",
+                fontWeight: "700",
+                fontFamily: "'DM Sans', sans-serif",
+              }}
+            >
+              Site Visitors
+            </button>
+            <button
               onClick={() => router.push("/admin/orders")}
               style={{
                 padding: "10px 16px",

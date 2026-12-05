@@ -1,10 +1,13 @@
 "use client";
 
+import { trackEvent } from "../utils/visitTracking";
+
 const WHATSAPP_NUMBER = "918073919667";
 const WHATSAPP_MESSAGE = "Hi RouterKart! I need help with a product.";
 
 export default function WhatsAppButton() {
   const handleClick = () => {
+    trackEvent("whatsapp_click");
     const encoded = encodeURIComponent(WHATSAPP_MESSAGE);
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}`, "_blank");
   };

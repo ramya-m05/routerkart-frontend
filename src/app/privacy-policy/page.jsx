@@ -45,6 +45,7 @@ function PrivacyPolicy() {
             <li>IP address and approximate geographic location</li>
             <li>Pages visited, time spent, and navigation paths on our website</li>
             <li>Device type and screen resolution</li>
+            <li>The website, search engine or campaign link that brought you to RouterKart</li>
           </ul>
         </Section>
 
@@ -71,6 +72,7 @@ function PrivacyPolicy() {
             <li>Analyse website traffic and user behaviour</li>
             <li>Improve the personalisation of product recommendations</li>
           </ul>
+          <p>We also keep a random visitor ID in your browser&apos;s local storage. It lets us count visits and see which pages led to an enquiry; it does not contain your name or contact details. Approximate location is worked out from your IP address using a third-party IP location service. Visit records, including the IP address, are deleted automatically after 90 days.</p>
           <p>You can control or disable cookies through your browser settings. Note that disabling cookies may affect certain features of the website.</p>
         </Section>
 
