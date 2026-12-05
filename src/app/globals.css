@@ -59,3 +59,15 @@ input, textarea, select {
   0% { background-position: -400px 0; }
   100% { background-position: 400px 0; }
 }
+
+/* Scroll reveal (components/Reveal.jsx) */
+.rk-reveal { transition: opacity 0.7s cubic-bezier(.2,.7,.2,1), transform 0.7s cubic-bezier(.2,.7,.2,1); }
+.rk-reveal.is-armed { opacity: 0; }
+.rk-reveal.is-armed.rk-from-up { transform: translateY(28px); }
+.rk-reveal.is-armed.rk-from-left { transform: translateX(-28px); }
+.rk-reveal.is-armed.rk-from-right { transform: translateX(28px); }
+.rk-reveal.is-armed.rk-from-zoom { transform: scale(0.94); }
+.rk-reveal.is-revealed { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rk-reveal, .rk-reveal.is-armed { opacity: 1; transform: none; transition: none; }
+}

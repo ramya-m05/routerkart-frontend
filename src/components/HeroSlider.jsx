@@ -3,46 +3,63 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useIsMobile } from "../hooks/useIsMobile";
+import FiberScene from "./FiberScene";
+import { GPON_CATEGORY_HREF, whatsappLink } from "../app/homeContent";
 
-const SLIDE_MS = 6000;
-const WHATSAPP_NUMBER = "918073919667";
+const SLIDE_MS = 6500;
 
+// Slide 1 carries the page's only H1, so it holds the main search phrase (GPON & XPON ONT routers).
 const slides = [
   {
-    tag: "Limited Time Deal",
-    title: "Buy More,\nSave More",
-    subtitle: "Up to ₹1000 OFF on selected routers",
-    cta: "Shop Routers",
-    link: "/store?category=Router",
-    accent: "#FEE12B",
-    image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1400&q=80",
-  },
-  {
-    tag: "Bulk Deals",
-    title: "GPON & XPON\nBulk Orders",
-    subtitle: "Best pricing for ISPs, resellers & installers. Special bulk discounts — contact us directly.",
-    cta: "Enquire Now",
-    link: "/contact",
+    tag: "FTTH fiber internet",
+    title: "GPON & XPON\nONT Routers",
+    subtitle:
+      "Refurbished GPON and XPON ONTs for fiber broadband, with the condition listed on every product and delivery across India.",
+    chips: ["GPON", "XPON / EPON", "Homes, ISPs & installers"],
+    cta: "Shop GPON / XPON",
+    link: GPON_CATEGORY_HREF,
     secondary: {
-      label: "WhatsApp us",
-      href: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi RouterKart, I'd like bulk pricing for GPON/XPON routers.")}`,
+      label: "Check ISP compatibility",
+      href: whatsappLink("Hi RouterKart, which GPON/XPON ONT will work with my ISP?"),
     },
     accent: "#5EEAD4",
+    scene: true,
+  },
+  {
+    tag: "For ISPs & installers",
+    title: "Bulk GPON & XPON\nfor Your Rollout",
+    subtitle: "Quotes for ISPs, LCOs, resellers and installers. Share the model, quantity and delivery pincode.",
+    cta: "Request a bulk quote",
+    link: "#enquiry",
+    secondary: {
+      label: "WhatsApp us",
+      href: whatsappLink("Hi RouterKart, I'd like bulk pricing for GPON/XPON ONTs."),
+    },
+    accent: "#FEE12B",
     image: "https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?w=1400&q=80",
   },
   {
-    tag: "New Arrivals",
-    title: "Upgrade Your\nNetwork",
-    subtitle: "Latest routers & fiber tools in stock",
-    cta: "Explore Store",
-    link: "/store",
+    tag: "Fiber cables & tools",
+    title: "Fiber Cables &\nSplicing Tools",
+    subtitle: "Patch cords, pigtails, power meters, cleavers and splicers for FTTH installs.",
+    cta: "Shop Fiber Tools",
+    link: `/store?category=${encodeURIComponent("Fiber Tools")}`,
     accent: "#93C5FD",
+    image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1400&q=80",
+  },
+  {
+    tag: "Wi-Fi routers",
+    title: "Stronger Wi-Fi\nfor Home & Office",
+    subtitle: "Dual-band, Wi-Fi 6 and mesh routers to cover every room.",
+    cta: "Shop Routers",
+    link: "/store?category=Router",
+    accent: "#FCD34D",
     image: "https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=1400&q=80",
   },
   {
     tag: "Security",
     title: "Protect What\nMatters",
-    subtitle: "IP cameras, NVRs & complete security kits",
+    subtitle: "IP cameras, NVRs and complete security kits.",
     cta: "View Security",
     link: "/store?category=Security",
     accent: "#FCA5A5",
@@ -90,12 +107,12 @@ function HeroSlider() {
     touchStartX.current = null;
   };
 
-  const height = isMobile ? 340 : 440;
+  const height = isMobile ? 500 : 500;
 
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="Featured offers"
+      aria-label="Featured products"
       style={{ padding: isMobile ? "12px 16px 4px" : "20px 40px 8px", fontFamily: "'DM Sans', sans-serif" }}
     >
       <style>{heroCss}</style>
@@ -123,24 +140,32 @@ function HeroSlider() {
               aria-label={`${i + 1} of ${slides.length}`}
               aria-hidden={!active}
             >
-              {/* Photo: full-bleed on mobile, right side blended into black on desktop */}
-              <div
-                className="rk-slide-media"
-                style={isMobile ? { inset: 0 } : { top: 0, bottom: 0, right: 0, width: "62%" }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- remote hero photos, same as before */}
-                <img
-                  src={s.image}
-                  alt=""
-                  loading={i === 0 ? "eager" : "lazy"}
-                  fetchPriority={i === 0 ? "high" : "auto"}
-                  decoding="async"
-                />
-              </div>
+              {s.scene ? (
+                /* Animated fiber network (no image download) */
+                <div
+                  className="rk-slide-scene"
+                  style={isMobile ? { top: 0, left: 0, right: 0, height: "52%", opacity: 0.55 } : { top: 0, bottom: 0, right: 0, width: "56%" }}
+                >
+                  <FiberScene accent={s.accent} />
+                </div>
+              ) : (
+                /* Photo: full-bleed on mobile, right side blended into black on desktop */
+                <div
+                  className="rk-slide-media"
+                  style={isMobile ? { inset: 0 } : { top: 0, bottom: 0, right: 0, width: "62%" }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- remote hero photos */}
+                  <img src={s.image} alt="" loading="lazy" decoding="async" />
+                </div>
+              )}
               <div
                 className="rk-slide-shade"
                 style={{
-                  background: isMobile
+                  background: s.scene
+                    ? isMobile
+                      ? "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.6) 40%, #0A0A0A 62%)"
+                      : "linear-gradient(90deg, #0A0A0A 0%, #0A0A0A 40%, rgba(10,10,10,0) 60%)"
+                    : isMobile
                     ? "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0.82) 55%, rgba(10,10,10,0.95) 100%)"
                     : "linear-gradient(90deg, #0A0A0A 0%, #0A0A0A 38%, rgba(10,10,10,0.75) 55%, rgba(10,10,10,0.15) 100%)",
                 }}
@@ -153,9 +178,9 @@ function HeroSlider() {
               <div
                 className="rk-slide-content"
                 style={{
-                  padding: isMobile ? "28px 22px 56px" : "0 64px",
+                  padding: isMobile ? "28px 22px 58px" : "20px 64px 56px",
                   justifyContent: isMobile ? "flex-end" : "center",
-                  maxWidth: isMobile ? "100%" : 560,
+                  maxWidth: isMobile ? "100%" : 600,
                 }}
               >
                 <span className="rk-anim rk-d1 rk-tag" style={{ background: s.accent }}>
@@ -164,7 +189,7 @@ function HeroSlider() {
                 <Heading
                   className="rk-anim rk-d2"
                   style={{
-                    fontSize: isMobile ? "clamp(28px, 8vw, 36px)" : "clamp(40px, 4.6vw, 62px)",
+                    fontSize: isMobile ? "clamp(28px, 8vw, 36px)" : "clamp(38px, 4.2vw, 56px)",
                     fontWeight: 900,
                     color: "#fff",
                     margin: "0 0 12px",
@@ -174,6 +199,8 @@ function HeroSlider() {
                 >
                   {s.title.split("\n").map((line, li) => (
                     <span key={li} style={{ display: "block", color: li === 1 ? s.accent : undefined }}>
+                      {/* keep a space between lines so the heading text reads "GPON & XPON ONT Routers" */}
+                      {li > 0 ? " " : ""}
                       {line}
                     </span>
                   ))}
@@ -191,7 +218,16 @@ function HeroSlider() {
                 >
                   {s.subtitle}
                 </p>
-                <div className="rk-anim rk-d4" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                {s.chips && (
+                  <ul className="rk-anim rk-d4 rk-chips" aria-label="Highlights">
+                    {s.chips.map((chip) => (
+                      <li key={chip} style={{ borderColor: `${s.accent}66`, color: s.accent }}>
+                        {chip}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="rk-anim rk-d5" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                   <Link
                     href={s.link}
                     tabIndex={active ? 0 : -1}
@@ -221,10 +257,10 @@ function HeroSlider() {
         {/* Arrows (desktop, shown on hover) */}
         {!isMobile && (
           <>
-            <button type="button" className="rk-arrow" style={{ left: 18 }} onClick={prev} aria-label="Previous slide">
+            <button type="button" className="rk-arrow" style={{ right: 136 }} onClick={prev} aria-label="Previous slide">
               ‹
             </button>
-            <button type="button" className="rk-arrow" style={{ right: 18 }} onClick={next} aria-label="Next slide">
+            <button type="button" className="rk-arrow" style={{ right: 84 }} onClick={next} aria-label="Next slide">
               ›
             </button>
           </>
@@ -331,6 +367,21 @@ const heroCss = `
 .rk-slide.is-active .rk-d2 { animation-delay: 0.25s; }
 .rk-slide.is-active .rk-d3 { animation-delay: 0.38s; }
 .rk-slide.is-active .rk-d4 { animation-delay: 0.5s; }
+.rk-slide.is-active .rk-d5 { animation-delay: 0.62s; }
+.rk-slide-scene { position: absolute; display: flex; align-items: center; justify-content: center; }
+.rk-slide-scene .rk-fiber { width: 100%; height: 100%; max-width: 640px; }
+.rk-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 22px; }
+.rk-chips li {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid;
+  background: rgba(255,255,255,0.04);
+}
+.rk-tag { box-shadow: 0 0 0 0 currentColor; }
+.rk-slide.is-active .rk-tag { animation: rkRise 0.7s cubic-bezier(.2,.7,.2,1) forwards, rkTagPulse 2.4s ease-out 1.2s infinite; }
+@keyframes rkTagPulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.35); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
 @keyframes rkRise { to { opacity: 1; transform: translateY(0); } }
 .rk-cta {
   display: inline-flex;
@@ -362,11 +413,10 @@ const heroCss = `
 .rk-cta-ghost:hover { border-color: #fff; background: rgba(255,255,255,0.12); }
 .rk-arrow {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  bottom: 16px;
   z-index: 3;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid rgba(255,255,255,0.2);
   background: rgba(10,10,10,0.45);
@@ -374,7 +424,7 @@ const heroCss = `
   font-size: 26px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0;
+  opacity: 0.85;
   backdrop-filter: blur(6px);
   transition: opacity 0.25s ease, background 0.2s ease;
 }
@@ -415,7 +465,7 @@ const heroCss = `
   .rk-slide, .rk-slide.is-active { transition: none; }
   .rk-slide-media img { transition: none; transform: none; }
   .rk-anim { opacity: 1; transform: none; }
-  .rk-slide.is-active .rk-anim { animation: none; }
+  .rk-slide.is-active .rk-anim, .rk-slide.is-active .rk-tag { animation: none; }
   .rk-progress-fill.is-running { animation: none; transform: scaleX(1); }
 }
 `;

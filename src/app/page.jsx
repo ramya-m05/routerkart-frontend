@@ -1,9 +1,45 @@
 import HomeClient from "./HomeClient";
 import { sortProductsNewestFirst } from "../utils/productOrder";
+import { HOME_FAQ } from "./homeContent";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   "https://routerhub-backend.onrender.com/api";
+
+const TITLE = "GPON & XPON ONT Routers, Fiber Tools & Networking Gear | RouterKart";
+const DESCRIPTION =
+  "Buy refurbished GPON and XPON ONT routers, Wi-Fi routers, fiber cables and splicing tools online in India. COD on eligible orders, Razorpay checkout and bulk pricing for ISPs and installers.";
+
+export const metadata = {
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  keywords: [
+    "GPON ONT",
+    "XPON ONT",
+    "GPON router",
+    "XPON router",
+    "EPON ONU",
+    "FTTH router",
+    "fiber optic tools",
+    "refurbished router India",
+  ],
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "https://routerkart.in",
+    siteName: "RouterKart",
+    locale: "en_IN",
+    type: "website",
+    images: [{ url: "/ROUTERKART_logo2.png", width: 800, height: 600, alt: "RouterKart" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/ROUTERKART_logo2.png"],
+  },
+};
 
 async function getProducts() {
   try {
@@ -24,8 +60,23 @@ async function getProducts() {
   }
 }
 
+const faqJsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: HOME_FAQ.map((item) => ({
+    "@type": "Question",
+    name: item.q,
+    acceptedAnswer: { "@type": "Answer", text: item.a },
+  })),
+}).replace(/</g, "\\u003c");
+
 export default async function Home() {
   const products = await getProducts();
 
-  return <HomeClient initialProducts={products} />;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd }} />
+      <HomeClient initialProducts={products} />
+    </>
+  );
 }
