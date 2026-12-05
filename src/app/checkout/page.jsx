@@ -96,6 +96,13 @@ const INDIAN_STATES = [
 
 const VALID_SERVICE_MODES = new Set(["Surface", "Express"]);
 
+/** "1 day" / "3 days", or "" when Delhivery gave no estimate. */
+function formatDeliveryDays(days) {
+  const n = Number(days);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return `${n} day${n === 1 ? "" : "s"}`;
+}
+
 const autofillNoteStyle = {
   fontSize: "11px",
   color: "#15803d",
@@ -213,6 +220,10 @@ export default function Checkout() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
   const [quoteAccepted, setQuoteAccepted] = useState(false);
+  // "" until the customer picks; the backend then quotes the cheaper of Surface/Express.
+  const [serviceModeChoice, setServiceModeChoice] = useState("");
+  // Last Surface/Express prices, kept while a re-quote for the other mode is in flight.
+  const [serviceOptionsState, setServiceOptionsState] = useState({ key: "", options: [] });
   const quoteRequestRef = useRef(0);
 
   // ── Checkout draft & saved address consent state ──
@@ -606,8 +617,13 @@ export default function Checkout() {
     pincode,
     phone,
     paymentMode,
+    serviceMode: serviceModeChoice,
   });
   const currentQuoteKey = JSON.stringify(currentQuoteContext);
+  // Same lane/cart/payment regardless of the chosen mode: the options stay valid.
+  const serviceOptionsKey = JSON.stringify({ ...currentQuoteContext, serviceMode: "" });
+  const serviceOptions =
+    serviceOptionsState.key === serviceOptionsKey ? serviceOptionsState.options : [];
   const unresolvedCartMismatch = Boolean(
     savedAttempt && !attemptMatchesCart(savedAttempt, cart)
   );
@@ -666,7 +682,9 @@ export default function Checkout() {
       pincode,
       phone,
       paymentMode,
+      serviceMode: serviceModeChoice,
     });
+    const optionsKey = JSON.stringify({ ...requestedContext, serviceMode: "" });
     const requestId = ++quoteRequestRef.current;
     setQuoteLoading(true);
     setQuoteError("");
@@ -684,8 +702,12 @@ export default function Checkout() {
         phone: phone.toString(),
         destinationPin: pincode,
         paymentMode,
+        ...(serviceModeChoice ? { serviceMode: serviceModeChoice } : {}),
       });
       if (requestId !== quoteRequestRef.current) return;
+      if (Array.isArray(response.data?.serviceOptions)) {
+        setServiceOptionsState({ key: optionsKey, options: response.data.serviceOptions });
+      }
       const returnedMode = response.data?.pricing?.serviceMode;
       if (!returnedMode || !VALID_SERVICE_MODES.has(returnedMode)) {
         setQuoteError("Backend shipping quote did not provide a supported service mode (Surface / Express).");
@@ -2428,6 +2450,52 @@ export default function Checkout() {
               </p>
             )}
 
+            {serviceOptions.length > 0 && pincode.length === 6 && (
+              <div
+                role="radiogroup"
+                aria-label="Delivery speed"
+                style={{ display: "grid", gridTemplateColumns: `repeat(${serviceOptions.length}, 1fr)`, gap: "10px", marginBottom: "12px" }}
+              >
+                {serviceOptions.map((option) => {
+                  const selected = (quoteIsCurrent ? resolvedServiceMode : serviceModeChoice) === option.serviceMode;
+                  const days = formatDeliveryDays(option.estimatedDeliveryDays);
+                  return (
+                    <button
+                      key={option.serviceMode}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={quoteLoading}
+                      onClick={() => {
+                        if (selected) return;
+                        setQuoteAccepted(false);
+                        setServiceModeChoice(option.serviceMode);
+                      }}
+                      style={{
+                        textAlign: "left",
+                        padding: "12px 14px",
+                        borderRadius: "10px",
+                        border: selected ? "2px solid #111" : "1px solid #ddd",
+                        background: selected ? "#FFFBEA" : "#fff",
+                        cursor: quoteLoading ? "wait" : "pointer",
+                        opacity: quoteLoading && !selected ? 0.6 : 1,
+                      }}
+                    >
+                      <div style={{ fontSize: "16px", fontWeight: 800, color: "#16a34a" }}>
+                        ₹{Number(option.deliveryCharge).toLocaleString()}
+                      </div>
+                      <div style={{ fontSize: "13px", fontWeight: 700, color: "#111", marginTop: "2px" }}>
+                        {option.serviceMode === "Express" ? "Express ✈️" : "Surface 🚚"}
+                      </div>
+                      <div style={{ fontSize: "12px", color: "#666", marginTop: "2px" }}>
+                        {days ? `Est. ${days}` : "Delivery time shown after dispatch"}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {quoteIsCurrent && shippingQuote && (
               <div>
                 <div
@@ -2465,6 +2533,9 @@ export default function Checkout() {
                 {resolvedServiceMode && (
                   <p style={{ fontSize: "11px", color: "#999", margin: "0 0 8px" }}>
                     Shipping mode: <strong>{resolvedServiceMode}</strong>
+                    {formatDeliveryDays(shippingQuote.quotation?.estimatedDeliveryDays) && (
+                      <> · est. {formatDeliveryDays(shippingQuote.quotation.estimatedDeliveryDays)}</>
+                    )}
                     {shippingQuote.pricing?.delhiveryQuotedAmount != null && (
                       <> (Delhivery: ₹{shippingQuote.pricing.delhiveryQuotedAmount})</>
                     )}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
+import ShipmentPanel from "./ShipmentPanel";
 
 const STATUS_CONFIG = {
   pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending",          icon: "🕐" },
@@ -454,6 +455,13 @@ export default function AdminOrders() {
                         </div>
                       </div>
                     </div>
+
+                    <ShipmentPanel
+                      order={order}
+                      onOrderUpdated={(updated) =>
+                        setOrders((prev) => prev.map((o) => (o._id === updated._id ? { ...o, ...updated, user: o.user } : o)))
+                      }
+                    />
 
                     {/* FULL ORDER ID */}
                     <p

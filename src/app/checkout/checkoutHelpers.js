@@ -66,6 +66,7 @@ export function buildQuoteFingerprintContext({
   pincode,
   phone,
   paymentMode,
+  serviceMode,
 } = {}) {
   return {
     cartSignature: String(cartSignature || ""),
@@ -79,6 +80,8 @@ export function buildQuoteFingerprintContext({
     pincode: String(pincode || "").trim(),
     phone: normPhone(phone),
     paymentMode: String(paymentMode || "online").trim().toLowerCase(),
+    // The customer's Surface/Express pick ("" = let the backend choose the cheaper one).
+    serviceMode: String(serviceMode || "").trim(),
   };
 }
 
