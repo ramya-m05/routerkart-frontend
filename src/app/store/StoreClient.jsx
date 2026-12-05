@@ -352,7 +352,10 @@ export default function StoreClient({ initialProducts = [] }) {
                           background: "#fff",
                         }}
                         onError={(e) => {
-                          e.target.src = "/placeholder.png";
+                          // Swap to the fallback once; if it also fails, stop instead of retrying forever.
+                          if (e.currentTarget.dataset.fallback) return;
+                          e.currentTarget.dataset.fallback = "1";
+                          e.currentTarget.src = "/placeholder.png";
                         }}
                       />
                     </Link>
