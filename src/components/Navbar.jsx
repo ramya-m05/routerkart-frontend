@@ -395,7 +395,7 @@ function Navbar({ products = [] }) {
                   {userName || "My Account"}
                 </p>
                 <p style={{ fontSize: "12px", color: "#aaa", margin: 0 }}>
-                  {role === "admin" ? "⚡ Admin" : "Customer"}
+                  {role === "admin" ? "Admin" : "Customer"}
                 </p>
               </div>
             </div>
@@ -489,7 +489,7 @@ function Navbar({ products = [] }) {
             </div>
           ) : (
             <button onClick={handleLogout} style={s.mobileLogout}>
-              🚪 Logout
+              Logout
             </button>
           )}
         </div>

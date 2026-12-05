@@ -17,7 +17,7 @@ const slides = [
     tag: "Bulk Deals",
     title: "GPON & XPON\nBulk Orders",
     subtitle: "Best pricing for ISPs, resellers & installers",
-    bulk: "⚡ Special bulk discounts available — Contact us directly",
+    bulk: "Special bulk discounts available — Contact us directly",
     cta: "Enquire Now",
     link: "/contact",
     image: "https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?w=600&q=80",

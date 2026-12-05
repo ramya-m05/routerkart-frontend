@@ -35,7 +35,7 @@ export const WishlistProvider = ({ children }) => {
   const addToWishlist = (product) => {
     setWishlist((prev) => {
       if (prev.some((item) => item._id === product._id)) {
-        toast("Already in wishlist", { icon: "ℹ️" });
+        toast("Already in wishlist");
         return prev;
       }
       toast.success("Added to wishlist");

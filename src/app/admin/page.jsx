@@ -308,7 +308,7 @@ export default function AdminDashboard() {
     }
     setCategories((prev) => [...prev, val]);
     setNewCatName("");
-    toast.success(`"${val}" added ✅`);
+    toast.success(`"${val}" added`);
   };
 
   const handleSaveEditCat = () => {
@@ -333,7 +333,7 @@ export default function AdminDashboard() {
     if (category === oldName) setCategory(val);
     setEditCatIdx(null);
     setEditCatVal("");
-    toast.success("Category renamed ✅");
+    toast.success("Category renamed");
   };
 
   const handleDeleteCat = (idx) => {
@@ -502,7 +502,7 @@ export default function AdminDashboard() {
     setFormLoading(true);
     try {
       await API.post("/products", buildForm());
-      toast.success("Product added ✅");
+      toast.success("Product added");
       resetForm();
       fetchProducts();
     } catch (err) {
@@ -519,7 +519,7 @@ export default function AdminDashboard() {
     setFormLoading(true);
     try {
       await API.put(`/products/${id}`, buildForm());
-      toast.success("Product updated ✅");
+      toast.success("Product updated");
       resetForm();
       fetchProducts();
     } catch (err) {
@@ -534,7 +534,7 @@ export default function AdminDashboard() {
   const deleteProduct = async (id) => {
     try {
       await API.delete(`/products/${id}`);
-      toast.success("Product deleted ✅");
+      toast.success("Product deleted");
       setDeleteId(null);
       fetchProducts();
     } catch (err) {
@@ -743,7 +743,7 @@ export default function AdminDashboard() {
                 fontFamily: "'DM Sans', sans-serif",
               }}
             >
-              🗂️ Categories {showCatPanel ? "▲" : "▼"}
+              Categories {showCatPanel ? "▲" : "▼"}
             </button>
             <button
               onClick={() => setShowCustomers((v) => !v)}
@@ -763,7 +763,7 @@ export default function AdminDashboard() {
                 fontFamily: "'DM Sans', sans-serif",
               }}
             >
-              👥 Customers {showCustomers ? "▲" : "▼"}
+              Customers {showCustomers ? "▲" : "▼"}
             </button>
             <button
               onClick={() => router.push("/admin/settings")}
@@ -779,7 +779,7 @@ export default function AdminDashboard() {
                 fontFamily: "'DM Sans', sans-serif",
               }}
             >
-              🚚 Delivery Settings
+              Delivery Settings
             </button>
             <button
               onClick={() => {
@@ -808,7 +808,7 @@ export default function AdminDashboard() {
                 gap: "6px",
               }}
             >
-              <span>📩 Leads {showLeads ? "▲" : "▼"}</span>
+              <span>Leads {showLeads ? "▲" : "▼"}</span>
               {enquiryCounts.new > 0 && (
                 <span
                   style={{
@@ -841,7 +841,7 @@ export default function AdminDashboard() {
                 gap: "6px",
               }}
             >
-              <span>📋 Orders</span>
+              <span>Orders</span>
               {unseenOrderCount > 0 && (
                 <span
                   aria-label={`${unseenOrderCount} new unseen orders`}
@@ -927,7 +927,7 @@ export default function AdminDashboard() {
                   margin: 0,
                 }}
               >
-                🗂️ Manage Categories
+                Manage Categories
               </h3>
               <span
                 style={{
@@ -1171,7 +1171,7 @@ export default function AdminDashboard() {
                     margin: "0 0 2px",
                   }}
                 >
-                  👥 Customer Accounts
+                  Customer Accounts
                 </h3>
                 <p
                   style={{
@@ -1198,7 +1198,7 @@ export default function AdminDashboard() {
                   fontFamily: "'DM Sans', sans-serif",
                 }}
               >
-                🔄 Refresh
+                Refresh
               </button>
             </div>
 
@@ -1470,7 +1470,6 @@ export default function AdminDashboard() {
               fontWeight: "600",
             }}
           >
-            ⚠️{" "}
             <strong>
               {stats.lowStock} product{stats.lowStock > 1 ? "s are" : " is"}{" "}
               running low on stock
@@ -1869,7 +1868,7 @@ export default function AdminDashboard() {
                                   borderRadius: "4px",
                                 }}
                               >
-                                ⚡ ₹{p.advanceAmount || 0} Adv
+                                ₹{p.advanceAmount || 0} Adv
                               </span>
                             </div>
                           )}
@@ -1922,7 +1921,7 @@ export default function AdminDashboard() {
                               color: "#2563eb",
                             }}
                           >
-                            🚚 {p.deliveryDays || 5}d
+                            {p.deliveryDays || 5}d
                           </span>
                         </td>
                         <td style={{ padding: "12px 14px" }}>
@@ -1940,7 +1939,7 @@ export default function AdminDashboard() {
                                 fontFamily: "'DM Sans', sans-serif",
                               }}
                             >
-                              ✏️ Edit
+                              Edit
                             </button>
                             <button
                               onClick={() => setDeleteId(p._id)}
@@ -1994,7 +1993,7 @@ export default function AdminDashboard() {
                 margin: 0,
               }}
             >
-              {editingId ? "✏️ Edit Product" : "➕ Add New Product"}
+              {editingId ? "Edit Product" : "Add New Product"}
             </h3>
             {editingId && (
               <button
@@ -2085,7 +2084,7 @@ export default function AdminDashboard() {
                       </option>
                     ))}
                     <option value="__new__">
-                      ➕ Add new category…
+                      Add new category…
                     </option>
                   </select>
                 </div>
@@ -2227,7 +2226,7 @@ export default function AdminDashboard() {
                         margin: "4px 0 0",
                       }}
                     >
-                      🚚 Delivers by{" "}
+                      Delivers by{" "}
                       {(() => {
                         const d = new Date();
                         d.setDate(d.getDate() + +deliveryDays);
@@ -2253,7 +2252,7 @@ export default function AdminDashboard() {
               >
                 <div style={{ marginBottom: "12px" }}>
                   <label style={{ ...lbl, color: "#166534", marginBottom: "2px" }}>
-                    📦 SHIPPING MEASUREMENTS (COMPULSORY) <Req />
+                    SHIPPING MEASUREMENTS (COMPULSORY) <Req />
                   </label>
                   <p style={{ fontSize: "11px", color: "#15803d", margin: 0 }}>
                     Mandatory product package weight and dimensions for courier delivery.
@@ -2341,7 +2340,7 @@ export default function AdminDashboard() {
 
                 {packageLength && packageWidth && packageHeight && (
                   <p style={{ fontSize: "11px", color: "#166534", margin: "8px 0 0", fontWeight: "600" }}>
-                    📐 Volumetric Weight: {(((+packageLength) * (+packageWidth) * (+packageHeight)) / 5000).toFixed(3)} kg ({Math.round((((+packageLength) * (+packageWidth) * (+packageHeight)) / 5000) * 1000)}g)
+                    Volumetric Weight: {(((+packageLength) * (+packageWidth) * (+packageHeight)) / 5000).toFixed(3)} kg ({Math.round((((+packageLength) * (+packageWidth) * (+packageHeight)) / 5000) * 1000)}g)
                   </p>
                 )}
               </div>
@@ -2466,7 +2465,7 @@ export default function AdminDashboard() {
                                 fontWeight: "700",
                               }}
                             >
-                              ⚠️ Advance amount (₹{+advanceAmount}) must be
+                              Advance amount (₹{+advanceAmount}) must be
                               strictly less than selling price (₹
                               {(+price).toLocaleString()})
                             </span>
@@ -2477,7 +2476,7 @@ export default function AdminDashboard() {
                                 fontWeight: "700",
                               }}
                             >
-                              ⚠️ Advance amount must be greater than ₹0
+                              Advance amount must be greater than ₹0
                             </span>
                           ) : (
                             <span
@@ -2486,7 +2485,7 @@ export default function AdminDashboard() {
                                 fontWeight: "700",
                               }}
                             >
-                              💡 Advance: ₹
+                              Advance: ₹
                               {(+advanceAmount).toLocaleString()} · Due on
                               Delivery: ₹
                               {(
@@ -2538,7 +2537,7 @@ export default function AdminDashboard() {
                         margin: "0 0 2px",
                       }}
                     >
-                      🔄 Returns Eligible
+                      Returns Eligible
                     </p>
                     <p
                       style={{
@@ -2633,7 +2632,7 @@ export default function AdminDashboard() {
                         margin: "0 0 2px",
                       }}
                     >
-                      🔁 Replacement Eligible
+                      Replacement Eligible
                     </p>
                     <p
                       style={{
@@ -2720,12 +2719,12 @@ export default function AdminDashboard() {
                   }}
                 >
                   {returnEligible && replacementEligible
-                    ? `✅ ${returnWindowDays || 7}-day returns & replacements`
+                    ? `${returnWindowDays || 7}-day returns & replacements`
                     : returnEligible
-                    ? `✅ ${returnWindowDays || 7}-day returns only`
+                    ? `${returnWindowDays || 7}-day returns only`
                     : replacementEligible
-                    ? "✅ Replacements only (no ordinary returns)"
-                    : "⚠️ No ordinary returns or replacements"}
+                    ? "Replacements only (no ordinary returns)"
+                    : "No ordinary returns or replacements"}
                 </div>
               </div>
 
@@ -2815,7 +2814,7 @@ export default function AdminDashboard() {
                   fontWeight: "600",
                 }}
               >
-                ☁️ Images upload to Cloudinary automatically
+                Images upload to Cloudinary automatically
               </div>
               {imageSlots.length < MAX_IMAGES && (
                 <label

@@ -608,7 +608,7 @@ export default function ProductDetails({
           },
         }
       );
-      toast.success("Review submitted ✅");
+      toast.success("Review submitted");
       setReviewComment("");
       setReviewRating(5);
       setUserReviewDone(true);
@@ -634,7 +634,7 @@ export default function ProductDetails({
     }
     navigator.clipboard
       ?.writeText(url)
-      .then(() => toast.success("Link copied 🔗"))
+      .then(() => toast.success("Link copied"))
       .catch(() => toast.error("Copy failed"));
   };
 
@@ -1023,7 +1023,7 @@ export default function ProductDetails({
                     fontSize: "12px",
                   }}
                 >
-                  ⚡ Only {product.stock} left!
+                  Only {product.stock} left!
                 </div>
               )}
               {!inStock && (
@@ -1071,7 +1071,7 @@ export default function ProductDetails({
                     gap: "4px",
                   }}
                 >
-                  🔍 Tap to zoom
+                  Tap to zoom
                 </div>
               )}
 
@@ -1253,7 +1253,7 @@ export default function ProductDetails({
                   fontFamily: "'DM Sans', sans-serif",
                 }}
               >
-                {wishItem ? "❤️ Wishlisted" : "🤍 Wishlist"}
+                {wishItem ? "Wishlisted" : "Wishlist"}
               </button>
               <button
                 onClick={handleShare}
@@ -1270,7 +1270,7 @@ export default function ProductDetails({
                   fontFamily: "'DM Sans', sans-serif",
                 }}
               >
-                🔗 Share
+                Share
               </button>
             </div>
           </div>
@@ -1393,8 +1393,8 @@ export default function ProductDetails({
                 }}
               >
                 {inStock
-                  ? `✅ In Stock — ${product.stock} units`
-                  : "❌ Out of Stock"}
+                  ? `In Stock — ${product.stock} units`
+                  : "Out of Stock"}
               </span>
             </div>
 
@@ -1416,7 +1416,7 @@ export default function ProductDetails({
                   margin: "0 0 2px",
                 }}
               >
-                🚚 Estimated delivery by {getDeliveryDate(product.deliveryDays || 5)}
+                Estimated delivery by {getDeliveryDate(product.deliveryDays || 5)}
               </p>
               <p style={{ fontSize: "12px", color: "#60a5fa", margin: 0 }}>
                 {product.deliveryDays ? `approximately ${product.deliveryDays} working days` : "approximately 3–7 working days"} · Shipping charges are displayed at checkout
@@ -1592,7 +1592,7 @@ export default function ProductDetails({
                         fontWeight: "700",
                       }}
                     >
-                      ✅ In cart
+                      In cart
                     </span>
                   )}
                   {!cartItem && (
@@ -1621,7 +1621,7 @@ export default function ProductDetails({
                           return;
                         }
                         addToCart(product, chosenQty);
-                        toast.success("Added to cart 🛒");
+                        toast.success("Added to cart");
                       }}
                       style={{
                         flex: 1,
@@ -1636,7 +1636,7 @@ export default function ProductDetails({
                         fontFamily: "'DM Sans', sans-serif",
                       }}
                     >
-                      🛒 Add to Cart
+                      Add to Cart
                     </button>
                   )}
                   <button
@@ -1692,7 +1692,7 @@ export default function ProductDetails({
                   fontFamily: "'DM Sans', sans-serif",
                 }}
               >
-                {wishItem ? "❤️ Saved" : "🔔 Notify Me"}
+                {wishItem ? "Saved" : "Notify Me"}
               </button>
             )}
 
@@ -1707,20 +1707,20 @@ export default function ProductDetails({
             >
               {(() => {
                 const badges = [
-                  "🚚 Shipping charges displayed at checkout",
-                  "🔒 Secure Payment",
+                  "Shipping charges displayed at checkout",
+                  "Secure Payment",
                 ];
                 if (product.returnEligible) {
                   if (Number.isInteger(product.returnWindowDays) && product.returnWindowDays > 0) {
-                    badges.push(`🔄 ${product.returnWindowDays}-Day Returns`);
+                    badges.push(`${product.returnWindowDays}-Day Returns`);
                   } else {
-                    badges.push("🔄 Returns Available");
+                    badges.push("Returns Available");
                   }
                 }
                 if (product.replacementEligible) {
-                  badges.push("🔁 Replacement Available");
+                  badges.push("Replacement Available");
                 }
-                badges.push("✅ Genuine");
+                badges.push("Genuine");
                 return badges;
               })().map((t, i) => (
                 <span
@@ -1754,22 +1754,22 @@ export default function ProductDetails({
             >
               {product.returnEligible && (
                 <p style={{ margin: "0 0 4px", color: "#15803d", fontWeight: "700" }}>
-                  🔄 {Number.isInteger(product.returnWindowDays) && product.returnWindowDays > 0 ? `${product.returnWindowDays}-day return window` : "Return eligible"}
+                  {Number.isInteger(product.returnWindowDays) && product.returnWindowDays > 0 ? `${product.returnWindowDays}-day return window` : "Return eligible"}
                 </p>
               )}
               {product.replacementEligible && (
                 <p style={{ margin: "0 0 4px", color: "#15803d", fontWeight: "700" }}>
-                  🔁 Replacement eligible
+                  Replacement eligible
                 </p>
               )}
               {!product.returnEligible && !product.replacementEligible && (
                 <p style={{ margin: "0 0 4px", color: "#555", fontWeight: "600" }}>
-                  ℹ️ This product is not eligible for ordinary returns or replacements.
+                  This product is not eligible for ordinary returns or replacements.
                 </p>
               )}
               {product.policyNotes && (
                 <p style={{ margin: "0 0 4px", color: "#555", fontSize: "12px" }}>
-                  📝 {product.policyNotes}
+                  {product.policyNotes}
                 </p>
               )}
               <p style={{ margin: 0, color: "#999", fontSize: "11px" }}>
@@ -1848,7 +1848,7 @@ export default function ProductDetails({
               letterSpacing: "-0.5px",
             }}
           >
-            ⭐ Customer Reviews
+            Customer Reviews
           </h2>
 
           {reviews.length > 0 && (
@@ -2050,7 +2050,7 @@ export default function ProductDetails({
                           border: "1px solid #bbf7d0",
                         }}
                       >
-                        ✅ Verified
+                        Verified
                       </span>
                     </div>
                     <span style={{ fontSize: "12px", color: "#aaa" }}>
@@ -2146,7 +2146,7 @@ export default function ProductDetails({
                     margin: "0 0 5px",
                   }}
                 >
-                  🛒 Purchase Required
+                  Purchase Required
                 </p>
                 <p style={{ color: "#888", fontSize: "13px", margin: 0 }}>
                   Only verified buyers can write a review.
@@ -2169,7 +2169,7 @@ export default function ProductDetails({
                     margin: 0,
                   }}
                 >
-                  ✅ You&apos;ve already reviewed this product. Thank you!
+                  You&apos;ve already reviewed this product. Thank you!
                 </p>
               </div>
             ) : (
@@ -2182,7 +2182,7 @@ export default function ProductDetails({
                     margin: "0 0 14px",
                   }}
                 >
-                  ✍️ Write Your Review
+                  Write Your Review
                 </h3>
                 <p
                   style={{
@@ -2196,7 +2196,7 @@ export default function ProductDetails({
                     margin: "0 0 14px",
                   }}
                 >
-                  ✅ Verified Buyer — your review will show a Verified badge.
+                  Verified Buyer — your review will show a Verified badge.
                 </p>
                 <div style={{ marginBottom: "14px" }}>
                   <label
@@ -2538,7 +2538,7 @@ export default function ProductDetails({
                           onClick={(e) => {
                             e.stopPropagation();
                             addToCart(p);
-                            toast.success("Added 🛒");
+                            toast.success("Added");
                           }}
                           style={{
                             width: "100%",

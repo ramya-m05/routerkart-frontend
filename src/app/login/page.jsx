@@ -104,7 +104,7 @@ export default function Login() {
         localStorage.setItem("userName", res.data.name);
       }
 
-      toast.success("Login successful 🚀");
+      toast.success("Login successful");
 
       if (res.data.role === "admin") {
         router.push("/admin");
@@ -114,8 +114,8 @@ export default function Login() {
     } catch (err) {
       const msg = err.response?.data?.message;
       if (msg === "User not found")
-        toast.error("No account found with this email/phone ❌");
-      else if (msg === "Incorrect password") toast.error("Wrong password ❌");
+        toast.error("No account found with this email/phone");
+      else if (msg === "Incorrect password") toast.error("Wrong password");
       else toast.error(msg || "Login failed");
     } finally {
       setLoading(false);
@@ -211,9 +211,9 @@ export default function Login() {
               security systems and more.
             </p>
             {[
-              "🚚 Shipping charges are displayed at checkout",
-              "🔒 Secure & encrypted payments",
-              "💯 Genuine brand-verified products",
+              "Shipping charges are displayed at checkout",
+              "Secure & encrypted payments",
+              "Genuine brand-verified products",
             ].map((f, i) => (
               <div
                 key={i}
@@ -348,7 +348,7 @@ export default function Login() {
                   margin: "5px 0 0",
                 }}
               >
-                ⚠️ {inputErr}
+                {inputErr}
               </p>
             )}
             <p

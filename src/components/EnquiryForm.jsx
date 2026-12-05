@@ -211,9 +211,9 @@ export default function EnquiryForm({
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {[
-              "⚡ GPON / XPON & enterprise router bulk pricing",
-              "📦 Pan-India GST billing & courier dispatch",
-              "💬 Quick response from the RouterKart team",
+              "GPON / XPON & enterprise router bulk pricing",
+              "Pan-India GST billing & courier dispatch",
+              "Quick response from the RouterKart team",
             ].map((item) => (
               <p
                 key={item}

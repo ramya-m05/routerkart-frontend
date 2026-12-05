@@ -180,7 +180,7 @@ function AddressModal({ existing, onSave, onClose }) {
               margin: 0,
             }}
           >
-            {existing ? "✏️ Edit Address" : "➕ Add New Address"}
+            {existing ? "Edit Address" : "Add New Address"}
           </h3>
           <button
             onClick={onClose}
@@ -221,7 +221,7 @@ function AddressModal({ existing, onSave, onClose }) {
                   transition: "all 0.15s",
                 }}
               >
-                {l === "Home" ? "🏠" : l === "Work" ? "🏢" : "📍"} {l}
+                {l}
               </button>
             ))}
           </div>
@@ -600,7 +600,7 @@ export default function Profile() {
         localStorage.setItem("userName", res.data.name);
       }
       setEditing(false);
-      toast.success("Profile updated ✅");
+      toast.success("Profile updated");
     } catch (err) {
       toast.error(
         err.response?.data?.message || "Failed to update profile"
@@ -621,7 +621,7 @@ export default function Profile() {
       await API.post("/users/email-otp/send", { newEmail: newEmail.trim() });
       setOtpStep(OTP_STEP.VERIFY);
       setOtpTimer(60);
-      toast.success(`OTP sent to ${newEmail} 📧`);
+      toast.success(`OTP sent to ${newEmail}`);
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to send OTP");
       setOtpStep(OTP_STEP.IDLE);
@@ -643,7 +643,7 @@ export default function Profile() {
       setNewEmail("");
       setOtp("");
       setOtpStep(OTP_STEP.IDLE);
-      toast.success("Email updated ✅");
+      toast.success("Email updated");
     } catch (err) {
       toast.error(err.response?.data?.message || "Invalid OTP");
       setOtpStep(OTP_STEP.VERIFY);
@@ -655,7 +655,7 @@ export default function Profile() {
     const res = await API.post("/users/addresses", form);
     setAddresses(res.data);
     setShowAddrModal(false);
-    toast.success("Address added ✅");
+    toast.success("Address added");
   };
   const handleUpdateAddress = async (form) => {
     const res = await API.put(
@@ -664,7 +664,7 @@ export default function Profile() {
     );
     setAddresses(res.data);
     setEditingAddr(null);
-    toast.success("Address updated ✅");
+    toast.success("Address updated");
   };
   const handleDeleteAddress = async (id) => {
     if (!window.confirm("Delete this address?")) return;
@@ -856,7 +856,7 @@ export default function Profile() {
                   fontWeight: "800",
                 }}
               >
-                ⚡ Admin
+                Admin
               </span>
             )}
             <div
@@ -980,7 +980,7 @@ export default function Profile() {
                 fontFamily: "'DM Sans', sans-serif",
               }}
             >
-              <span>🚪</span>Logout
+              Logout
             </button>
           </div>
         </div>
@@ -1038,7 +1038,7 @@ export default function Profile() {
                     fontFamily: "'DM Sans', sans-serif",
                   }}
                 >
-                  ✏️ Edit
+                  Edit
                 </button>
               ) : (
                 <div style={{ display: "flex", gap: "8px" }}>
@@ -1189,7 +1189,7 @@ export default function Profile() {
                       fontFamily: "'DM Sans', sans-serif",
                     }}
                   >
-                    ✉️ Change
+                    Change
                   </button>
                 </div>
               </div>
@@ -1223,7 +1223,7 @@ export default function Profile() {
                   margin: 0,
                 }}
               >
-                📍 Saved Addresses
+                Saved Addresses
               </h3>
               <button
                 onClick={() => {
@@ -1302,13 +1302,6 @@ export default function Profile() {
                             marginBottom: "6px",
                           }}
                         >
-                          <span style={{ fontSize: "13px" }}>
-                            {addr.label === "Home"
-                              ? "🏠"
-                              : addr.label === "Work"
-                              ? "🏢"
-                              : "📍"}
-                          </span>
                           <span
                             style={{
                               fontWeight: "800",
@@ -1361,7 +1354,7 @@ export default function Profile() {
                               margin: 0,
                             }}
                           >
-                            📞 +91 {addr.phone}
+                            +91 {addr.phone}
                           </p>
                         )}
                       </div>
@@ -1571,7 +1564,7 @@ export default function Profile() {
                   }}
                 >
                   <p style={{ fontSize: "12px", color: "#666", margin: 0 }}>
-                    📧 A 6-digit OTP will be sent to the new email. Expires in
+                    A 6-digit OTP will be sent to the new email. Expires in
                     10 minutes.
                   </p>
                 </div>
@@ -1619,7 +1612,7 @@ export default function Profile() {
                       margin: 0,
                     }}
                   >
-                    ✅ OTP sent to <strong>{newEmail}</strong>
+                    OTP sent to <strong>{newEmail}</strong>
                   </p>
                 </div>
                 <label style={lbl}>Enter 6-digit OTP</label>

@@ -148,7 +148,7 @@ export default function Wishlist() {
   const handleMoveToCart = (item) => {
     addToCart(item);
     removeFromWishlist(item._id);
-    toast.success("Moved to cart 🛒");
+    toast.success("Moved to cart");
   };
 
   return (
@@ -208,7 +208,7 @@ export default function Wishlist() {
                       addToCart(item);
                       removeFromWishlist(item._id);
                     });
-                    toast.success("All items moved to cart 🛒");
+                    toast.success("All items moved to cart");
                   }}
                   style={styles.moveAllBtn}
                 >
@@ -287,7 +287,7 @@ export default function Wishlist() {
                             (e.currentTarget.style.background = "#FEE12B")
                           }
                         >
-                          🛒 Move to Cart
+                          Move to Cart
                         </button>
                       )}
                     </div>

@@ -449,7 +449,7 @@ export default function Support() {
                 whiteSpace: "nowrap",
               }}
             >
-              💬 WhatsApp
+              WhatsApp
             </a>
             <a
               href="mailto:admin@routerkart.in"
@@ -464,7 +464,7 @@ export default function Support() {
                 whiteSpace: "nowrap",
               }}
             >
-              📧 Email Us
+              Email Us
             </a>
           </div>
         </div>

@@ -209,10 +209,10 @@ function TermsAndConditions() {
 
         <Section title="Contact Us">
           <p>For any questions regarding these policies:</p>
-          <p>📧 <a href="mailto:admin@routerkart.in" style={{ color: "#111", fontWeight: "700" }}>admin@routerkart.in</a></p>
-          <p>🌐 <a href="https://routerkart.in" style={{ color: "#111", fontWeight: "700" }}>routerkart.in</a></p>
-          <p>📍 #132, Ramanna Garden, New Mission Road, O T C Road, Chamaraj Pet, Bangalore South, Wilson Garden, Bangalore, Karnataka - 560027</p>
-          <p>📞 +91 80739 19667</p>
+          <p><a href="mailto:admin@routerkart.in" style={{ color: "#111", fontWeight: "700" }}>admin@routerkart.in</a></p>
+          <p><a href="https://routerkart.in" style={{ color: "#111", fontWeight: "700" }}>routerkart.in</a></p>
+          <p>#132, Ramanna Garden, New Mission Road, O T C Road, Chamaraj Pet, Bangalore South, Wilson Garden, Bangalore, Karnataka - 560027</p>
+          <p>+91 80739 19667</p>
         </Section>
 
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "8px" }}>
@@ -246,7 +246,7 @@ function Section({ title, children }) {
 function InfoBox({ children }) {
   return (
     <div style={{ background: "#FFF9E6", border: "2px solid #FEE12B", borderRadius: "10px", padding: "14px 18px", marginBottom: "28px", fontSize: "13px", color: "#555", fontWeight: "600", lineHeight: 1.6 }}>
-      ℹ️ {children}
+      {children}
     </div>
   );
 }

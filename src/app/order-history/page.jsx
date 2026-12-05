@@ -24,7 +24,7 @@ export default function OrderHistory() {
 
   return (
     <div style={{ padding: "30px", fontFamily: "'DM Sans', sans-serif" }}>
-      <h2>📦 My Orders</h2>
+      <h2>My Orders</h2>
 
       {orders.length === 0 ? (
         <p>No orders yet</p>
@@ -53,7 +53,7 @@ export default function OrderHistory() {
                       }
                       style={btn}
                     >
-                      ⭐ Write Review
+                      Write Review
                     </button>
                   )}
                 </div>

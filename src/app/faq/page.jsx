@@ -559,7 +559,7 @@ export default function FaqPage() {
                 fontSize: "13px",
               }}
             >
-              💬 WhatsApp Us
+              WhatsApp Us
             </a>
             <a
               href="mailto:admin@routerkart.in"
@@ -574,7 +574,7 @@ export default function FaqPage() {
                 fontSize: "13px",
               }}
             >
-              📧 Email Support
+              Email Support
             </a>
           </div>
         </div>

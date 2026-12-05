@@ -241,7 +241,7 @@ export default function Cart() {
                         gap: "4px",
                       }}
                     >
-                      🚚 Estimated delivery:{" "}
+                      Estimated delivery:{" "}
                       {(() => {
                         const d = new Date();
                         d.setDate(d.getDate() + Number(item.deliveryDays || 5));
@@ -547,7 +547,7 @@ export default function Cart() {
                     gap: "6px",
                   }}
                 >
-                  {["🔒 Secure checkout", "💳 All cards accepted"].map(
+                  {["Secure checkout", "All cards accepted"].map(
                     (t, i) => (
                       <span
                         key={i}

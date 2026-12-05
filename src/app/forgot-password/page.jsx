@@ -81,7 +81,7 @@ export default function ForgotPassword() {
       await API.post("/auth/forgot-password/send-otp", {
         email,
       });
-      toast.success("OTP sent to " + email + " 📧");
+      toast.success("OTP sent to " + email);
       setStep(STEP.OTP);
       startTimer();
     } catch (err) {
@@ -135,7 +135,7 @@ export default function ForgotPassword() {
         localStorage.removeItem("resetToken"); // older builds stored it here
       }
 
-      toast.success("OTP verified successfully ✅");
+      toast.success("OTP verified successfully");
       setStep(STEP.RESET);
     } catch (err) {
       toast.error(err.response?.data?.message || "Invalid OTP");
@@ -164,7 +164,7 @@ export default function ForgotPassword() {
       });
 
       setResetToken("");
-      toast.success("Password reset successful 🎉");
+      toast.success("Password reset successful");
       setStep(STEP.DONE);
     } catch (err) {
       console.error("Password reset failed:", err.response?.status);
@@ -543,7 +543,7 @@ export default function ForgotPassword() {
                         margin: 0,
                       }}
                     >
-                      ⚠️ {emailErr}
+                      {emailErr}
                     </p>
                   </div>
                 )}
@@ -632,7 +632,7 @@ export default function ForgotPassword() {
                     lineHeight: 1.5,
                   }}
                 >
-                  ⏰ This OTP expires in <strong>10 minutes</strong>. Check your
+                  This OTP expires in <strong>10 minutes</strong>. Check your
                   spam folder if not in inbox.
                 </p>
               </div>
@@ -867,7 +867,7 @@ export default function ForgotPassword() {
                         margin: "5px 0 0",
                       }}
                     >
-                      ✅ Passwords match
+                      Passwords match
                     </p>
                   )}
               </div>
@@ -949,7 +949,7 @@ export default function ForgotPassword() {
                     margin: 0,
                   }}
                 >
-                  ✅ Your account is secure. Remember to use a unique password.
+                  Your account is secure. Remember to use a unique password.
                 </p>
               </div>
 

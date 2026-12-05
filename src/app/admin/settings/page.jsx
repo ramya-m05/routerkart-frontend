@@ -151,7 +151,7 @@ export default function AdminShippingSettings() {
 
       const res = await API.put("/shipping/settings", payload);
       if (res.data?.success) {
-        toast.success("Shipping settings saved successfully! 🎉");
+        toast.success("Shipping settings saved successfully!");
       }
     } catch (err) {
       console.error("Save error:", err);
@@ -167,9 +167,9 @@ export default function AdminShippingSettings() {
       const res = await API.get("/shipping/test-connection");
       setConnectivity(res.data);
       if (res.data.connected) {
-        toast.success("✅ Delhivery API connected successfully!");
+        toast.success("Delhivery API connected successfully!");
       } else {
-        toast.error(`❌ Delhivery connection issue: ${res.data.error || "Unknown"}`);
+        toast.error(`Delhivery connection issue: ${res.data.error || "Unknown"}`);
       }
     } catch (err) {
       console.error("Test connection error:", err);
@@ -270,7 +270,7 @@ export default function AdminShippingSettings() {
                 fontWeight: "700",
               }}
             >
-              📦 Orders & Shipments
+              Orders & Shipments
             </button>
           </div>
         </div>
@@ -316,7 +316,7 @@ export default function AdminShippingSettings() {
             </p>
             {connectivity?.error && (
               <p style={{ fontSize: "11px", color: "#dc2626", margin: "4px 0 0" }}>
-                ⚠️ {connectivity.error}
+                {connectivity.error}
               </p>
             )}
           </div>
@@ -334,7 +334,7 @@ export default function AdminShippingSettings() {
               cursor: testing ? "not-allowed" : "pointer",
             }}
           >
-            {testing ? "Testing..." : "⚡ Test Delhivery Connection"}
+            {testing ? "Testing..." : "Test Delhivery Connection"}
           </button>
         </div>
 
@@ -546,7 +546,7 @@ export default function AdminShippingSettings() {
                 boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
               }}
             >
-              {saving ? "Saving Changes..." : "💾 Save Shipping Settings"}
+              {saving ? "Saving Changes..." : "Save Shipping Settings"}
             </button>
           </div>
         </form>
@@ -655,7 +655,7 @@ export default function AdminShippingSettings() {
               cursor: simulating ? "not-allowed" : "pointer",
             }}
           >
-            {simulating ? "Querying Delhivery API..." : "🔍 Inspect Live Delhivery Quotation"}
+            {simulating ? "Querying Delhivery API..." : "Inspect Live Delhivery Quotation"}
           </button>
 
           {/* SIMULATION BREAKDOWN RESULT */}

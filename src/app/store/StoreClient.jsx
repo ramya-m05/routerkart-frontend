@@ -378,7 +378,7 @@ export default function StoreClient({ initialProducts = [] }) {
                           fontWeight: "800",
                         }}
                       >
-                        ⚡ {p.stock} left
+                        {p.stock} left
                       </span>
                     )}
                     <button

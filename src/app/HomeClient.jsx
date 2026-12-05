@@ -80,7 +80,7 @@ export default function HomeClient({ initialProducts = [] }) {
           }}
         >
           <span style={{ color: "#bbb", fontSize: "12px", fontWeight: "600" }}>
-            ⚡ Signed in as Administrator
+            Signed in as Administrator
           </span>
           <Link
             href="/admin"
@@ -97,7 +97,7 @@ export default function HomeClient({ initialProducts = [] }) {
               fontWeight: "900",
             }}
           >
-            ⚙️ Admin Dashboard →
+            Admin Dashboard →
           </Link>
         </div>
       )}
@@ -224,9 +224,6 @@ export default function HomeClient({ initialProducts = [] }) {
             Get up to <strong style={{ color: "#FEE12B" }}>₹1000 OFF</strong> on
             selected routers
           </p>
-        </div>
-        <div style={{ fontSize: isMobile ? "48px" : "80px", opacity: 0.15 }}>
-          🔥
         </div>
       </div>
 

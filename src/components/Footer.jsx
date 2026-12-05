@@ -208,11 +208,11 @@ export default function Footer() {
           }}
         >
           {[
-            "🚚 Shipping charges are displayed at checkout",
-            "🔒 Secure Razorpay checkout",
-            "✅ Genuine products",
-            "🔄 Easy returns on eligible items",
-            "💬 WhatsApp support",
+            "Shipping charges are displayed at checkout",
+            "Secure Razorpay checkout",
+            "Genuine products",
+            "Easy returns on eligible items",
+            "WhatsApp support",
           ].map((t, i) => (
             <span
               key={i}

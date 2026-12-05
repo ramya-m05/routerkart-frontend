@@ -7,11 +7,11 @@ import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 
 const STATUS_STYLE = {
-  pending: { color: "#cc8800", bg: "#FFFCEB", icon: "🕐" },
-  confirmed: { color: "#2563eb", bg: "#EFF6FF", icon: "✅" },
-  shipped: { color: "#7c3aed", bg: "#F5F3FF", icon: "🚚" },
-  delivered: { color: "#16a34a", bg: "#F0FDF4", icon: "📦" },
-  cancelled: { color: "#dc2626", bg: "#FEF2F2", icon: "❌" },
+  pending: { color: "#cc8800", bg: "#FFFCEB" },
+  confirmed: { color: "#2563eb", bg: "#EFF6FF" },
+  shipped: { color: "#7c3aed", bg: "#F5F3FF" },
+  delivered: { color: "#16a34a", bg: "#F0FDF4" },
+  cancelled: { color: "#dc2626", bg: "#FEF2F2" },
 };
 
 const styles = {
@@ -265,7 +265,7 @@ export default function Orders() {
                             color: cfg.color,
                           }}
                         >
-                          {cfg.icon} {order.status || "pending"}
+                          {order.status || "pending"}
                         </span>
                         {order.paymentMode === "cod" && (
                           <span
@@ -349,7 +349,7 @@ export default function Orders() {
 
                                   if (!productId) {
                                     console.error(
-                                      "❌ No product ID found in order item",
+                                      "No product ID found in order item",
                                       item
                                     );
                                     return;
@@ -385,7 +385,7 @@ export default function Orders() {
 
                                     if (!productId) {
                                       console.error(
-                                        "❌ No product ID found in order item",
+                                        "No product ID found in order item",
                                         item
                                       );
                                       return;
@@ -406,7 +406,7 @@ export default function Orders() {
                                     fontSize: "12px",
                                   }}
                                 >
-                                  ⭐ Write Review
+                                  Write Review
                                 </button>
                               )}
                             </div>
@@ -447,7 +447,7 @@ export default function Orders() {
                               color: "#cc8800",
                             }}
                           >
-                            💵 COD: ₹{order.advancePaid ?? 0} paid advance · ₹
+                            COD: ₹{order.advancePaid ?? 0} paid advance · ₹
                             {order.amountDueOnDelivery?.toLocaleString()} due
                             on delivery
                           </span>

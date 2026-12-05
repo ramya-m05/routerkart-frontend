@@ -45,7 +45,7 @@ export default function AdminLogin() {
         localStorage.setItem("userName", res.data.name || "Admin");
       }
 
-      toast.success("Welcome back, Admin ⚡");
+      toast.success("Welcome back, Admin");
       router.push("/admin");
     } catch (err) {
       const msg = err.response?.data?.message;
@@ -131,7 +131,7 @@ export default function AdminLogin() {
             (e.currentTarget.style.background = "#FEE12B")
           }
         >
-          {loading ? "Signing in..." : "⚡ Admin Sign In"}
+          {loading ? "Signing in..." : "Admin Sign In"}
         </button>
 
         <p style={styles.backLink}>

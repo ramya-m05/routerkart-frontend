@@ -65,7 +65,7 @@ function Section({ title, children }) {
 function InfoBox({ children }) {
   return (
     <div style={{ background: "#FFF9E6", border: "2px solid #FEE12B", borderRadius: "10px", padding: "14px 18px", marginBottom: "28px", fontSize: "13px", color: "#555", fontWeight: "600", lineHeight: 1.6 }}>
-      ℹ️ {children}
+      {children}
     </div>
   );
 }
@@ -74,10 +74,10 @@ function ContactCard() {
   return (
     <div style={{ background: "#111", borderRadius: "10px", padding: "20px 24px", marginTop: "10px" }}>
       <p style={{ color: "white", fontWeight: "900", fontSize: "16px", margin: "0 0 10px" }}>Router<span style={{ color: "#FEE12B" }}>Kart</span></p>
-      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}>📧 <a href="mailto:admin@routerkart.in" style={{ color: "#FEE12B", textDecoration: "none" }}>admin@routerkart.in</a></p>
-      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}>🌐 <a href="https://routerkart.in" target="_blank" rel="noopener noreferrer" style={{ color: "#FEE12B", textDecoration: "none" }}>routerkart.in</a></p>
-      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}>📍 #132, Ramanna Garden, New Mission Road, O T C Road, Chamaraj Pet, Bangalore South, Wilson Garden, Bangalore, Karnataka - 560027</p>
-      <p style={{ color: "#aaa", fontSize: "13px", margin: 0 }}>📞 +91 80739 19667</p>
+      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}><a href="mailto:admin@routerkart.in" style={{ color: "#FEE12B", textDecoration: "none" }}>admin@routerkart.in</a></p>
+      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}><a href="https://routerkart.in" target="_blank" rel="noopener noreferrer" style={{ color: "#FEE12B", textDecoration: "none" }}>routerkart.in</a></p>
+      <p style={{ color: "#aaa", fontSize: "13px", margin: "0 0 4px" }}>#132, Ramanna Garden, New Mission Road, O T C Road, Chamaraj Pet, Bangalore South, Wilson Garden, Bangalore, Karnataka - 560027</p>
+      <p style={{ color: "#aaa", fontSize: "13px", margin: 0 }}>+91 80739 19667</p>
     </div>
   );
 }

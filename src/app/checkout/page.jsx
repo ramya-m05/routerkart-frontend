@@ -1136,10 +1136,10 @@ export default function Checkout() {
       toast.success(
         `Order placed! ₹${Number(
           order.amountDueOnDelivery ?? attempt.snapshot.amountDueOnDelivery
-        ).toLocaleString()} due on delivery 🎉`
+        ).toLocaleString()} due on delivery`
       );
     } else {
-      toast.success("Payment successful 🎉");
+      toast.success("Payment successful");
     }
     if (!cartStillMatches) {
       toast("Your order is confirmed. A changed cart was preserved.");
@@ -1740,7 +1740,7 @@ export default function Checkout() {
                 gap: "5px",
               }}
             >
-              🏠 Back to Home
+              Back to Home
             </Link>
           </div>
         </div>
@@ -1837,7 +1837,7 @@ export default function Checkout() {
                           fontFamily: "'DM Sans', sans-serif",
                         }}
                       >
-                        📍 {addr.label || "Address"} · {addr.city} ({addr.pincode})
+                        {addr.label || "Address"} · {addr.city} ({addr.pincode})
                       </button>
                     );
                   })}
@@ -2066,7 +2066,7 @@ export default function Checkout() {
                     fontWeight: "700",
                   }}
                 >
-                  ⚠️ {pinStateMismatch.message}
+                  {pinStateMismatch.message}
                 </p>
               ) : (
                 autofilled.state && (
@@ -2131,7 +2131,7 @@ export default function Checkout() {
                       fontWeight: "600",
                     }}
                   >
-                    ⏳ Looking up city, district and state…
+                    Looking up city, district and state…
                   </p>
                 )}
                 {lookupStatus === "choose" && !city.trim() && (
@@ -2237,7 +2237,7 @@ export default function Checkout() {
                     fontWeight: "500",
                   }}
                 >
-                  📍 {buildAddress() || "—"}
+                  {buildAddress() || "—"}
                 </p>
               </div>
             )}
@@ -2376,7 +2376,7 @@ export default function Checkout() {
                 }}
               >
                 <p style={{ fontSize: "13px", color: "#DC2626", margin: 0, fontWeight: "700" }}>
-                  ⚠️ {pinStateMismatch.message}
+                  {pinStateMismatch.message}
                 </p>
               </div>
             )}
@@ -2384,7 +2384,7 @@ export default function Checkout() {
             {quoteLoading && (
               <div style={{ textAlign: "center", padding: "20px 0", color: "#999" }}>
                 <p style={{ fontSize: "13px", fontWeight: "600" }}>
-                  ⏳ Calculating shipping...
+                  Calculating shipping...
                 </p>
               </div>
             )}
@@ -2400,7 +2400,7 @@ export default function Checkout() {
                 }}
               >
                 <p style={{ fontSize: "13px", color: "#DC2626", margin: 0, fontWeight: "600" }}>
-                  ❌ {quoteError}
+                  {quoteError}
                 </p>
                 <button
                   onClick={requestShippingQuote}
@@ -2485,7 +2485,7 @@ export default function Checkout() {
                         ₹{Number(option.deliveryCharge).toLocaleString()}
                       </div>
                       <div style={{ fontSize: "13px", fontWeight: 700, color: "#111", marginTop: "2px" }}>
-                        {option.serviceMode === "Express" ? "Express ✈️" : "Surface 🚚"}
+                        {option.serviceMode === "Express" ? "Express" : "Surface"}
                       </div>
                       <div style={{ fontSize: "12px", color: "#666", marginTop: "2px" }}>
                         {days ? `Est. ${days}` : "Delivery time shown after dispatch"}
@@ -2858,7 +2858,7 @@ export default function Checkout() {
                   whiteSpace: "nowrap",
                 }}
               >
-                ✏️ Edit Items
+                Edit Items
               </Link>
             </div>
 
@@ -3148,7 +3148,7 @@ export default function Checkout() {
                   fontWeight: "600",
                 }}
               >
-                ⚠️ Checkout is active in another tab.
+                Checkout is active in another tab.
               </div>
             )}
 
@@ -3166,7 +3166,7 @@ export default function Checkout() {
                 }}
               >
                 <p style={{ margin: "0 0 8px", fontWeight: "800" }}>
-                  ⚠️ Earlier payment attempt remains unresolved
+                  Earlier payment attempt remains unresolved
                 </p>
                 <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
                   An earlier payment attempt
@@ -3348,7 +3348,7 @@ export default function Checkout() {
                 margin: "12px 0 0",
               }}
             >
-              🔒 100% secure & encrypted checkout
+              100% secure & encrypted checkout
             </p>
           </div>
         </div>

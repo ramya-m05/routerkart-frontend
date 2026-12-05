@@ -8,14 +8,14 @@ import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
 
 const STATUS_CONFIG = {
-  pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending",          icon: "🕐" },
-  confirmed:        { color: "#2563eb", bg: "#EFF6FF", label: "Confirmed",        icon: "✅" },
-  processing:       { color: "#0891b2", bg: "#ECFEFF", label: "Processing",       icon: "⚙️" },
-  shipped:          { color: "#7c3aed", bg: "#F5F3FF", label: "Shipped",          icon: "🚚" },
-  out_for_delivery: { color: "#ea580c", bg: "#FFF7ED", label: "Out for Delivery", icon: "🛵" },
-  delivered:        { color: "#16a34a", bg: "#F0FDF4", label: "Delivered",        icon: "📦" },
-  cancelled:        { color: "#dc2626", bg: "#FEF2F2", label: "Cancelled",        icon: "❌" },
-  returned:         { color: "#6b7280", bg: "#F3F4F6", label: "Returned",         icon: "↩️" },
+  pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending" },
+  confirmed:        { color: "#2563eb", bg: "#EFF6FF", label: "Confirmed" },
+  processing:       { color: "#0891b2", bg: "#ECFEFF", label: "Processing" },
+  shipped:          { color: "#7c3aed", bg: "#F5F3FF", label: "Shipped" },
+  out_for_delivery: { color: "#ea580c", bg: "#FFF7ED", label: "Out for Delivery" },
+  delivered:        { color: "#16a34a", bg: "#F0FDF4", label: "Delivered" },
+  cancelled:        { color: "#dc2626", bg: "#FEF2F2", label: "Cancelled" },
+  returned:         { color: "#6b7280", bg: "#F3F4F6", label: "Returned" },
 };
 
 export default function AdminOrders() {
@@ -200,7 +200,7 @@ export default function AdminOrders() {
             <option value="all">All Statuses</option>
             {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (
               <option key={val} value={val}>
-                {cfg.icon} {cfg.label}
+                {cfg.label}
               </option>
             ))}
           </select>
@@ -324,7 +324,7 @@ export default function AdminOrders() {
                         letterSpacing: "0.3px",
                       }}
                     >
-                      {cfg.icon} {cfg.label}
+                      {cfg.label}
                     </span>
                   </div>
 

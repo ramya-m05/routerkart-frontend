@@ -80,7 +80,7 @@ export default function Signup() {
       return false;
     }
     if (password !== confirmPass) {
-      toast.error("Passwords do not match ❌");
+      toast.error("Passwords do not match");
       return false;
     }
     return true;
@@ -97,7 +97,7 @@ export default function Signup() {
         password,
       });
 
-      toast.success("Account created successfully 🎉");
+      toast.success("Account created successfully");
 
       if (typeof window !== "undefined") {
         localStorage.setItem("token", res.data.token);
@@ -212,10 +212,10 @@ export default function Signup() {
               equipment.
             </p>
             {[
-              "🚀 Fast delivery across India",
-              "🔒 Safe & secure checkout",
-              "💎 Genuine, brand-verified products",
-              "⚡ 24/7 WhatsApp support",
+              "Fast delivery across India",
+              "Safe & secure checkout",
+              "Genuine, brand-verified products",
+              "24/7 WhatsApp support",
             ].map((f, i) => (
               <div
                 key={i}
@@ -363,7 +363,7 @@ export default function Signup() {
                     margin: 0,
                   }}
                 >
-                  ⚠️ {emailErr}
+                  {emailErr}
                 </p>
               </div>
             )}
@@ -555,7 +555,7 @@ export default function Signup() {
                     margin: "5px 0 0",
                   }}
                 >
-                  ✅ Passwords match
+                  Passwords match
                 </p>
               )}
           </div>

@@ -131,7 +131,7 @@ export default function AdminLeadsPanel({
               margin: "0 0 2px",
             }}
           >
-            📩 Leads &amp; Enquiries
+            Leads &amp; Enquiries
           </h3>
           <p style={{ fontSize: "12px", color: "#888", margin: 0 }}>
             Customer product enquiries and bulk-order leads
@@ -310,10 +310,10 @@ export default function AdminLeadsPanel({
                         color: "#555",
                       }}
                     >
-                      {item.phone && <>📞 {item.phone}</>}
+                      {item.phone && <>{item.phone}</>}
                       {item.phone && item.email && <> · </>}
-                      {item.email && <>✉️ {item.email}</>}
-                      {item.company && <> · 🏢 {item.company}</>}
+                      {item.email && <>{item.email}</>}
+                      {item.company && <> · {item.company}</>}
                     </p>
                   </div>
 
