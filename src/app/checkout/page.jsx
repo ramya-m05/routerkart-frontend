@@ -50,6 +50,7 @@ import {
   shouldInvalidateAttemptForCartChange,
   shouldPromptAddressSave,
 } from "./checkoutHelpers";
+import { Banknote, CircleCheck, CreditCard, TriangleAlert } from "lucide-react";
 
 const PIN_LOOKUP_DEBOUNCE_MS = 250;
 const AUTOFILL_BG = "#F0FDF4";
@@ -2631,13 +2632,13 @@ export default function Checkout() {
                 id: "online",
                 title: "Pay Online",
                 sub: "UPI · Cards · Net Banking · Wallets",
-                icon: "💳",
+                icon: CreditCard,
               },
               {
                 id: "cod",
                 title: "Cash on Delivery",
                 sub: "Pay remaining amount when order is delivered",
-                icon: "🏠",
+                icon: Banknote,
               },
             ].map((opt) => (
               <div
@@ -2688,7 +2689,7 @@ export default function Checkout() {
                     {opt.sub}
                   </p>
                 </div>
-                <span style={{ fontSize: "18px" }}>{opt.icon}</span>
+                <opt.icon size={20} aria-hidden="true" color="#555" />
               </div>
             ))}
 
@@ -2712,7 +2713,7 @@ export default function Checkout() {
                       marginBottom: "8px",
                     }}
                   >
-                    <span style={{ fontSize: "16px" }}>⚠️</span>
+                    <TriangleAlert size={16} aria-hidden="true" color="#b45309" style={{ flexShrink: 0 }} />
                     <strong style={{ fontSize: "13px", color: "#111" }}>
                       COD Advance Payment Required
                     </strong>
@@ -2785,7 +2786,7 @@ export default function Checkout() {
                       gap: "8px",
                     }}
                   >
-                    <span style={{ fontSize: "16px" }}>✅</span>
+                    <CircleCheck size={16} aria-hidden="true" color="#16a34a" style={{ flexShrink: 0 }} />
                     <strong style={{ fontSize: "13px", color: "#166534" }}>
                       No Advance Payment Required
                     </strong>
@@ -3127,7 +3128,7 @@ export default function Checkout() {
                   gap: "8px",
                 }}
               >
-                <span style={{ fontSize: "16px" }}>⚠️</span>
+                <TriangleAlert size={16} aria-hidden="true" color="#b45309" style={{ flexShrink: 0 }} />
                 <span>
                   Some netbanking options may be unavailable. Please use{" "}
                   <strong>UPI or Card</strong> for the best experience.

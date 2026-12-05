@@ -7,6 +7,7 @@ import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { getLeadAttribution } from "../../utils/visitTracking";
+import { Eye, EyeOff } from "lucide-react";
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -449,7 +450,7 @@ export default function Signup() {
                   fontSize: "16px",
                 }}
               >
-                {showPass ? "🙈" : "👁️"}
+                {showPass ? <EyeOff size={18} aria-label="Hide password" /> : <Eye size={18} aria-label="Show password" />}
               </button>
             </div>
             {strength && (
@@ -531,7 +532,7 @@ export default function Signup() {
                   fontSize: "16px",
                 }}
               >
-                {showConfirm ? "🙈" : "👁️"}
+                {showConfirm ? <EyeOff size={18} aria-label="Hide password" /> : <Eye size={18} aria-label="Show password" />}
               </button>
             </div>
             {confirmPass && confirmPass !== password && (

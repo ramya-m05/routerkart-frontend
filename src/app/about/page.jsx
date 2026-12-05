@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { BadgeCheck, Cable, Cctv, IndianRupee, Lock, MessageCircle, Network, RefreshCw, Router, Truck, Tv, Wrench } from "lucide-react";
 
 function About() {
   const isMobile = useIsMobile();
@@ -33,15 +34,15 @@ function About() {
         <Section title="What We Offer">
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "14px", marginTop: "4px" }}>
             {[
-              { icon: "📡", label: "Routers & Modems", desc: "GPON, Wi-Fi 6, dual-band, and enterprise routers from leading brands." },
-              { icon: "🔌", label: "Fiber Cables", desc: "UPC/APC patch cords, armoured cables, and pigtails." },
-              { icon: "🔧", label: "Fiber Tools", desc: "Optical power meters, splicers, cleavers, and tool kits." },
-              { icon: "🔒", label: "Security Systems", desc: "IP cameras, DVR kits, and surveillance solutions." },
-              { icon: "📺", label: "Streaming Devices", desc: "Fire Sticks, Android boxes, and media players." },
-              { icon: "🛠️", label: "Network Accessories", desc: "SFP modules, PoE injectors, switches, and more." },
+              { icon: Router, label: "Routers & Modems", desc: "GPON, Wi-Fi 6, dual-band, and enterprise routers from leading brands." },
+              { icon: Cable, label: "Fiber Cables", desc: "UPC/APC patch cords, armoured cables, and pigtails." },
+              { icon: Wrench, label: "Fiber Tools", desc: "Optical power meters, splicers, cleavers, and tool kits." },
+              { icon: Cctv, label: "Security Systems", desc: "IP cameras, DVR kits, and surveillance solutions." },
+              { icon: Tv, label: "Streaming Devices", desc: "Fire Sticks, Android boxes, and media players." },
+              { icon: Network, label: "Network Accessories", desc: "SFP modules, PoE injectors, switches, and more." },
             ].map((item, i) => (
               <div key={i} style={{ background: "white", borderRadius: "10px", padding: "16px", border: "1px solid #eee", display: "flex", gap: "14px", alignItems: "flex-start" }}>
-                <span style={{ fontSize: "24px", flexShrink: 0 }}>{item.icon}</span>
+                <item.icon size={24} aria-hidden="true" style={{ flexShrink: 0 }} />
                 <div>
                   <p style={{ fontWeight: "800", fontSize: "14px", color: "#111", margin: "0 0 4px" }}>{item.label}</p>
                   <p style={{ fontSize: "13px", color: "#666", margin: 0, lineHeight: 1.5 }}>{item.desc}</p>
@@ -54,15 +55,15 @@ function About() {
         {/* WHY ROUTERKART */}
         <Section title="Why Choose RouterKart">
           {[
-            { icon: "✅", title: "100% Genuine Products", desc: "Every device is authentic hardware, thoroughly inspected and verified before dispatch." },
-            { icon: "🚚", title: "Fast Delivery", desc: "We ship across India with trusted courier partners. Most orders delivered within 3–7 working days." },
-            { icon: "💰", title: "Honest Pricing", desc: "What you see is what you pay. No hidden charges." },
-            { icon: "🔄", title: "Easy Returns", desc: "Clear return and replacement terms on eligible products." },
-            { icon: "🔒", title: "Secure Payments", desc: "All transactions are processed via Razorpay with bank-grade encryption." },
-            { icon: "💬", title: "WhatsApp Support", desc: "Reach us anytime on WhatsApp for quick help with orders or products." },
+            { icon: BadgeCheck, title: "100% Genuine Products", desc: "Every device is authentic hardware, thoroughly inspected and verified before dispatch." },
+            { icon: Truck, title: "Fast Delivery", desc: "We ship across India with trusted courier partners. Most orders delivered within 3–7 working days." },
+            { icon: IndianRupee, title: "Honest Pricing", desc: "What you see is what you pay. No hidden charges." },
+            { icon: RefreshCw, title: "Easy Returns", desc: "Clear return and replacement terms on eligible products." },
+            { icon: Lock, title: "Secure Payments", desc: "All transactions are processed via Razorpay with bank-grade encryption." },
+            { icon: MessageCircle, title: "WhatsApp Support", desc: "Reach us anytime on WhatsApp for quick help with orders or products." },
           ].map((item, i) => (
             <div key={i} style={{ display: "flex", gap: "14px", alignItems: "flex-start", marginBottom: "16px" }}>
-              <span style={{ fontSize: "20px", flexShrink: 0 }}>{item.icon}</span>
+              <item.icon size={20} aria-hidden="true" style={{ flexShrink: 0 }} />
               <div>
                 <p style={{ fontWeight: "800", fontSize: "14px", color: "#111", margin: "0 0 3px" }}>{item.title}</p>
                 <p style={{ fontSize: "14px", color: "#555", margin: 0, lineHeight: 1.6 }}>{item.desc}</p>

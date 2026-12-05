@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { CircleHelp, Mail, MessageCircle, Package, Search } from "lucide-react";
 
 const FAQS = [
   {
@@ -129,7 +130,7 @@ export default function Support() {
         >
           {[
             {
-              icon: "💬",
+              icon: MessageCircle,
               title: "WhatsApp",
               desc: "Fastest response — chat with us on WhatsApp for order issues, product queries, or anything else.",
               action: "Chat on WhatsApp",
@@ -139,7 +140,7 @@ export default function Support() {
               border: "#bbf7d0",
             },
             {
-              icon: "📧",
+              icon: Mail,
               title: "Email Support",
               desc: "Email us for returns, refund requests, or detailed queries. We respond within 24–48 business hours.",
               action: "admin@routerkart.in",
@@ -149,7 +150,7 @@ export default function Support() {
               border: "#eee",
             },
             {
-              icon: "📦",
+              icon: Package,
               title: "My Orders",
               desc: "Track your orders, view status updates, and access your order history from your account.",
               action: "View My Orders",
@@ -172,7 +173,7 @@ export default function Support() {
               }}
             >
               <span style={{ fontSize: "28px", marginBottom: "10px" }}>
-                {c.icon}
+                <c.icon size={28} aria-hidden="true" color={c.color} />
               </span>
               <h3
                 style={{
@@ -266,7 +267,7 @@ export default function Support() {
             transition: "border-color 0.2s",
           }}
         >
-          <span style={{ fontSize: "16px", color: "#aaa" }}>🔍</span>
+          <Search size={16} aria-hidden="true" color="#aaa" />
           <input
             placeholder="Search questions..."
             value={search}
@@ -313,7 +314,7 @@ export default function Support() {
               border: "1px solid #eee",
             }}
           >
-            <p style={{ fontSize: "32px", marginBottom: "10px" }}>🤔</p>
+            <p style={{ marginBottom: "10px", color: "#bbb" }}><CircleHelp size={32} aria-hidden="true" /></p>
             <p
               style={{
                 fontWeight: "700",

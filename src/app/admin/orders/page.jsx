@@ -7,6 +7,7 @@ import API from "../../../services/api";
 import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
 import LeadOrigin from "../../../components/LeadOrigin";
+import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
 
 const STATUS_CONFIG = {
   pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending" },
@@ -165,14 +166,14 @@ export default function AdminOrders() {
         {/* STATS ROW */}
         <div style={styles.statsGrid}>
           {[
-            { label: "Total Orders", value: stats.total, icon: "📋", color: "#111" },
-            { label: "Revenue", value: `₹${stats.revenue?.toLocaleString()}`, icon: "💰", color: "#16a34a" },
-            { label: "Pending", value: stats.pending, icon: "🕐", color: "#cc8800" },
-            { label: "Delivered", value: stats.delivered, icon: "✅", color: "#2563eb" },
-            { label: "COD Orders", value: stats.cod, icon: "🏠", color: "#7c3aed" },
+            { label: "Total Orders", value: stats.total, icon: ClipboardList, color: "#111" },
+            { label: "Revenue", value: `₹${stats.revenue?.toLocaleString()}`, icon: IndianRupee, color: "#16a34a" },
+            { label: "Pending", value: stats.pending, icon: Clock, color: "#cc8800" },
+            { label: "Delivered", value: stats.delivered, icon: CircleCheck, color: "#2563eb" },
+            { label: "COD Orders", value: stats.cod, icon: Banknote, color: "#7c3aed" },
           ].map((s, i) => (
             <div key={i} style={styles.statCard}>
-              <span style={{ fontSize: "22px" }}>{s.icon}</span>
+              <s.icon size={22} aria-hidden="true" color={s.color} />
               <div>
                 <p style={{ ...styles.statVal, color: s.color }}>{s.value}</p>
                 <p style={styles.statLabel}>{s.label}</p>
@@ -184,7 +185,7 @@ export default function AdminOrders() {
         {/* TOOLBAR */}
         <div style={styles.toolbar}>
           <div style={styles.searchBox}>
-            <span>🔍</span>
+            <Search size={15} aria-hidden="true" color="#888" />
             <input
               placeholder="Search by Order ID or Customer name..."
               value={search}
@@ -231,7 +232,7 @@ export default function AdminOrders() {
         {/* EMPTY */}
         {!loading && filtered.length === 0 && (
           <div style={{ textAlign: "center", padding: "80px" }}>
-            <div style={{ fontSize: "48px", marginBottom: "16px" }}>📭</div>
+            <div style={{ marginBottom: "16px", color: "#bbb" }}><Inbox size={48} aria-hidden="true" /></div>
             <h3 style={{ fontWeight: "900", color: "#111", margin: "0 0 8px" }}>No orders found</h3>
             <p style={{ color: "#aaa" }}>Try adjusting your filters</p>
           </div>

@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import API from "../services/api";
 import toast from "react-hot-toast";
 import LeadOrigin from "./LeadOrigin";
+import { Search } from "lucide-react";
 
 const STATUS_BADGE = {
   new: { label: "New", color: "#b91c1c", bg: "#FEF2F2", border: "#FECACA" },
@@ -203,7 +204,7 @@ export default function AdminLeadsPanel({
           marginBottom: "16px",
         }}
       >
-        <span>🔍</span>
+        <Search size={15} aria-hidden="true" color="#888" />
         <input
           placeholder="Search by customer, phone, email, product or message..."
           value={search}

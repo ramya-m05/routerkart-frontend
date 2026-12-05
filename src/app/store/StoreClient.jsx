@@ -9,6 +9,7 @@ import { CartContext } from "../../context/CartContext";
 import { WishlistContext } from "../../context/WishlistContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
+import { Heart, SearchX } from "lucide-react";
 
 const CATEGORIES = [
   "All",
@@ -267,7 +268,7 @@ export default function StoreClient({ initialProducts = [] }) {
         {/* EMPTY */}
         {!loading && filtered.length === 0 && (
           <div style={{ textAlign: "center", padding: "80px 20px" }}>
-            <div style={{ fontSize: "48px", marginBottom: "16px" }}>🔍</div>
+            <div style={{ marginBottom: "16px", color: "#bbb" }}><SearchX size={46} aria-hidden="true" /></div>
             <h3
               style={{
                 fontWeight: "900",
@@ -405,7 +406,7 @@ export default function StoreClient({ initialProducts = [] }) {
                         boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
                       }}
                     >
-                      {wishItem ? "❤️" : "🤍"}
+                      <Heart size={16} aria-hidden="true" fill={wishItem ? "#ef4444" : "none"} color={wishItem ? "#ef4444" : "#555"} />
                     </button>
                   </div>
 

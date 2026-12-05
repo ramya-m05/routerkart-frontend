@@ -11,6 +11,7 @@ import EnquiryForm from "../components/EnquiryForm";
 import Footer from "../components/Footer";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../utils/productOrder";
+import { BadgeCheck, Headset, Lock, Truck } from "lucide-react";
 
 export default function HomeClient({ initialProducts = [] }) {
   const [products, setProducts] = useState(() =>
@@ -115,10 +116,10 @@ export default function HomeClient({ initialProducts = [] }) {
         }}
       >
         {[
-          { icon: "🚚", label: "Reliable Shipping", sub: "Charges at checkout" },
-          { icon: "🔒", label: "Secure Pay", sub: "100% encrypted" },
-          { icon: "💯", label: "Genuine", sub: "Brand verified" },
-          { icon: "⚡", label: "Fast Support", sub: "Dedicated help" },
+          { icon: Truck, label: "Reliable Shipping", sub: "Charges at checkout" },
+          { icon: Lock, label: "Secure Pay", sub: "100% encrypted" },
+          { icon: BadgeCheck, label: "Genuine", sub: "Brand verified" },
+          { icon: Headset, label: "Fast Support", sub: "Dedicated help" },
         ].map((item, i) => (
           <div
             key={i}
@@ -131,7 +132,7 @@ export default function HomeClient({ initialProducts = [] }) {
             }}
           >
             <span style={{ fontSize: isMobile ? "18px" : "22px" }}>
-              {item.icon}
+              <item.icon size={isMobile ? 18 : 22} aria-hidden="true" />
             </span>
             <div>
               <p

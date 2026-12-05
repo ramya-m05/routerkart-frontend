@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Frown } from "lucide-react";
 
 export default function NotFound() {
   return (
@@ -15,7 +16,7 @@ export default function NotFound() {
       }}
     >
       <div>
-        <div style={{ fontSize: "64px", marginBottom: "16px" }}>😕</div>
+        <div style={{ marginBottom: "16px", color: "#bbb" }}><Frown size={60} aria-hidden="true" /></div>
         <h1
           style={{
             fontWeight: "900",

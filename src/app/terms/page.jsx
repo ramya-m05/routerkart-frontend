@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { CircleX, FileText, IndianRupee, Truck } from "lucide-react";
 
 const LAST_UPDATED = "April 2026";
 
@@ -38,7 +39,7 @@ function TermsAndConditions() {
 
         {/* ── TERMS & CONDITIONS ── */}
         <div id="terms-conditions">
-          <PolicyHeader label="Section 1" title="Terms & Conditions" emoji="🧾" />
+          <PolicyHeader label="Section 1" title="Terms & Conditions" icon={FileText} />
 
           <Section title="Acceptance of Terms">
             <p>By accessing and using routerkart.in (&quot;Website&quot;), you accept and agree to be bound by these Terms and Conditions and our Privacy Policy. If you do not agree to these terms, please do not use our website.</p>
@@ -99,7 +100,7 @@ function TermsAndConditions() {
 
         {/* ── REFUND POLICY ── */}
         <div id="refund-policy">
-          <PolicyHeader label="Section 2" title="Refund Policy" emoji="💰" />
+          <PolicyHeader label="Section 2" title="Refund Policy" icon={IndianRupee} />
 
           <Section title="Eligibility for Refunds">
             <p>RouterKart accepts refund requests in the following cases:</p>
@@ -148,7 +149,7 @@ function TermsAndConditions() {
 
         {/* ── CANCELLATION POLICY ── */}
         <div id="cancellation-policy">
-          <PolicyHeader label="Section 3" title="Cancellation Policy" emoji="❌" />
+          <PolicyHeader label="Section 3" title="Cancellation Policy" icon={CircleX} />
 
           <Section title="Order Cancellation by Customer">
             <ul>
@@ -178,7 +179,7 @@ function TermsAndConditions() {
 
         {/* ── SHIPPING POLICY ── */}
         <div id="shipping-policy">
-          <PolicyHeader label="Section 4" title="Shipping Policy" emoji="🚚" />
+          <PolicyHeader label="Section 4" title="Shipping Policy" icon={Truck} />
 
           <Section title="Shipping Coverage & Timelines">
             <ul>
@@ -224,10 +225,10 @@ function TermsAndConditions() {
   );
 }
 
-function PolicyHeader({ label, title, emoji }) {
+function PolicyHeader({ label, title, icon: Icon }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "14px", background: "#111", borderRadius: "12px", padding: "16px 20px", marginBottom: "24px" }}>
-      <span style={{ fontSize: "28px" }}>{emoji}</span>
+      <Icon size={28} aria-hidden="true" color="#FEE12B" style={{ flexShrink: 0 }} />
       <div>
         <p style={{ fontSize: "10px", fontWeight: "700", color: "#FEE12B", letterSpacing: "2px", textTransform: "uppercase", margin: "0 0 2px" }}>{label}</p>
         <h2 style={{ color: "white", fontWeight: "900", fontSize: "20px", margin: 0, letterSpacing: "-0.3px" }}>{title}</h2>

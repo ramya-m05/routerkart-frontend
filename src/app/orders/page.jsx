@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import API from "../../services/api";
 import Navbar from "../../components/Navbar";
+import { Package } from "lucide-react";
 
 const STATUS_STYLE = {
   pending: { color: "#cc8800", bg: "#FFFCEB" },
@@ -197,7 +198,7 @@ export default function Orders() {
           </div>
         ) : orders.length === 0 ? (
           <div style={styles.empty}>
-            <div style={{ fontSize: "56px", marginBottom: "20px" }}>📦</div>
+            <div style={{ marginBottom: "20px", color: "#bbb" }}><Package size={52} aria-hidden="true" /></div>
             <h3
               style={{
                 fontWeight: "900",

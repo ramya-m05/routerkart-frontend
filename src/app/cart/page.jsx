@@ -6,6 +6,7 @@ import Navbar from "../../components/Navbar";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { ShoppingCart } from "lucide-react";
 
 export default function Cart() {
   const { cart, removeFromCart, increaseQty, decreaseQty } =
@@ -82,7 +83,7 @@ export default function Cart() {
       >
         {cart.length === 0 ? (
           <div style={{ flex: 1, textAlign: "center", padding: "60px 20px" }}>
-            <div style={{ fontSize: "52px", marginBottom: "16px" }}>🛒</div>
+            <div style={{ marginBottom: "16px", color: "#bbb" }}><ShoppingCart size={52} aria-hidden="true" /></div>
             <h3
               style={{
                 fontWeight: "900",

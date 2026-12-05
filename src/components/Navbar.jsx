@@ -7,6 +7,7 @@ import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import API from "../services/api";
+import { Heart, History, House, LogOut, Package, Search, Settings, ShoppingBag, ShoppingCart, User } from "lucide-react";
 
 function Navbar({ products = [] }) {
   const router = useRouter();
@@ -189,7 +190,7 @@ function Navbar({ products = [] }) {
           {!isMobile && (
             <div style={s.searchWrap}>
               <div style={s.searchBox}>
-                <span style={{ fontSize: "14px", flexShrink: 0 }}>🔍</span>
+                <Search size={15} aria-hidden="true" style={{ flexShrink: 0, color: "#888" }} />
                 <input
                   placeholder="Search products..."
                   value={search}
@@ -229,17 +230,17 @@ function Navbar({ products = [] }) {
                 onClick={() => setShowMobileSearch((v) => !v)}
                 style={s.iconAction}
               >
-                🔍
+                <Search size={20} aria-hidden="true" />
               </button>
             )}
             <Link href="/wishlist" style={s.iconBtn}>
-              <span style={{ fontSize: "18px" }}>❤️</span>
+              <Heart size={20} aria-hidden="true" />
               {wishlist.length > 0 && (
                 <span style={s.badge}>{wishlist.length}</span>
               )}
             </Link>
             <Link href="/cart" style={s.iconBtn}>
-              <span style={{ fontSize: "18px" }}>🛒</span>
+              <ShoppingCart size={20} aria-hidden="true" />
               {cartCount > 0 && <span style={s.badge}>{cartCount}</span>}
             </Link>
 
@@ -261,10 +262,10 @@ function Navbar({ products = [] }) {
                   <div style={s.profileMenu}>
                     <div style={s.menuDivider} />
                     {[
-                      { icon: "👤", label: "My Profile", path: "/profile" },
-                      { icon: "📦", label: "My Orders", path: "/orders" },
-                      { icon: "❤️", label: "Wishlist", path: "/wishlist" },
-                      { icon: "🛒", label: "Cart", path: "/cart" },
+                      { icon: User, label: "My Profile", path: "/profile" },
+                      { icon: Package, label: "My Orders", path: "/orders" },
+                      { icon: Heart, label: "Wishlist", path: "/wishlist" },
+                      { icon: ShoppingCart, label: "Cart", path: "/cart" },
                     ].map((item) => (
                       <Link
                         key={item.path}
@@ -272,7 +273,7 @@ function Navbar({ products = [] }) {
                         onClick={() => setShowProfile(false)}
                         style={s.menuItem}
                       >
-                        <span>{item.icon}</span>
+                        <item.icon size={16} aria-hidden="true" />
                         <span>{item.label}</span>
                       </Link>
                     ))}
@@ -282,13 +283,13 @@ function Navbar({ products = [] }) {
                         onClick={() => setShowProfile(false)}
                         style={{ ...s.menuItem, color: "#a855f7" }}
                       >
-                        <span>⚙️</span>
+                        <Settings size={16} aria-hidden="true" />
                         <span>Admin Dashboard</span>
                       </Link>
                     )}
                     <div style={s.menuDivider} />
                     <button onClick={handleLogout} style={s.menuLogout}>
-                      <span>🚪</span>
+                      <LogOut size={16} aria-hidden="true" />
                       <span>Logout</span>
                     </button>
                   </div>
@@ -326,7 +327,7 @@ function Navbar({ products = [] }) {
             }}
           >
             <div style={s.searchBox}>
-              <span style={{ fontSize: "14px" }}>🔍</span>
+              <Search size={15} aria-hidden="true" style={{ flexShrink: 0, color: "#888" }} />
               <input
                 autoFocus
                 placeholder="Search products..."
@@ -402,14 +403,14 @@ function Navbar({ products = [] }) {
           )}
           <div style={s.menuDivider} />
           {[
-            { icon: "🏠", label: "Home", path: "/" },
-            { icon: "🛍️", label: "Store", path: "/store" },
-            { icon: "📦", label: "My Orders", path: "/orders" },
-            { icon: "❤️", label: "Wishlist", path: "/wishlist" },
-            { icon: "🛒", label: "Cart", path: "/cart", badge: cartCount },
-            { icon: "👤", label: "Profile", path: "/profile" },
+            { icon: House, label: "Home", path: "/" },
+            { icon: ShoppingBag, label: "Store", path: "/store" },
+            { icon: Package, label: "My Orders", path: "/orders" },
+            { icon: Heart, label: "Wishlist", path: "/wishlist" },
+            { icon: ShoppingCart, label: "Cart", path: "/cart", badge: cartCount },
+            { icon: User, label: "Profile", path: "/profile" },
             ...(role === "admin"
-              ? [{ icon: "⚙️", label: "Admin Dashboard", path: "/admin" }]
+              ? [{ icon: Settings, label: "Admin Dashboard", path: "/admin" }]
               : []),
           ].map((item) => (
             <Link
@@ -424,7 +425,7 @@ function Navbar({ products = [] }) {
                   : "3px solid transparent",
               }}
             >
-              <span style={{ fontSize: "18px" }}>{item.icon}</span>
+              <item.icon size={19} aria-hidden="true" />
               <span style={{ flex: 1 }}>{item.label}</span>
               {item.badge > 0 && (
                 <span
@@ -529,7 +530,7 @@ function SearchDrop({ suggestions, recent, search, setSearch, onSelect }) {
               color: "#555",
             }}
           >
-            <span style={{ color: "#aaa" }}>🕐</span>
+            <History size={14} aria-hidden="true" color="#aaa" />
             {r}
           </div>
         ))}
@@ -676,6 +677,10 @@ const s = {
     fontSize: "18px",
     cursor: "pointer",
     borderRadius: "8px",
+    color: "#fff",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconBtn: {
     position: "relative",
@@ -686,6 +691,7 @@ const s = {
     height: "40px",
     borderRadius: "8px",
     textDecoration: "none",
+    color: "#fff",
   },
   badge: {
     position: "absolute",

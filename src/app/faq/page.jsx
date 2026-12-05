@@ -4,6 +4,7 @@ import { useState, useId } from "react";
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import Footer from "../../components/Footer";
+import { Search, SearchX } from "lucide-react";
 
 const CATEGORIES = [
   { id: "all", label: "All Questions" },
@@ -248,7 +249,7 @@ export default function FaqPage() {
             aria-hidden="true"
             style={{ fontSize: "18px", color: "#888" }}
           >
-            🔍
+            <Search size={18} aria-hidden="true" />
           </span>
           <input
             type="search"
@@ -350,7 +351,7 @@ export default function FaqPage() {
                 border: "1px solid #eee",
               }}
             >
-              <p style={{ fontSize: "32px", margin: "0 0 10px" }}>🔍</p>
+              <p style={{ margin: "0 0 10px", color: "#bbb" }}><SearchX size={32} aria-hidden="true" /></p>
               <h3
                 style={{
                   fontWeight: "800",

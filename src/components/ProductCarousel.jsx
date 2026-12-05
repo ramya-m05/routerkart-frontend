@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
+import { Heart, Package } from "lucide-react";
 
 function ProductCarousel({ title, products }) {
   const scrollRef = useRef(null);
@@ -88,7 +89,7 @@ function ProductCarousel({ title, products }) {
                           justifyContent: "center",
                         }}
                       >
-                        <span style={{ fontSize: "32px" }}>📦</span>
+                        <Package size={32} aria-hidden="true" color="#ccc" />
                       </div>
                     )}
                   </Link>
@@ -99,7 +100,7 @@ function ProductCarousel({ title, products }) {
                     }}
                     style={styles.wishBtn}
                   >
-                    {wishItem ? "❤️" : "🤍"}
+                    <Heart size={16} aria-hidden="true" fill={wishItem ? "#ef4444" : "none"} color={wishItem ? "#ef4444" : "#555"} />
                   </button>
                 </div>
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { Heart, MapPin, Package, Pencil, Settings, ShoppingCart, Trash2 } from "lucide-react";
 
 const OTP_STEP = {
   IDLE: "idle",
@@ -920,7 +921,7 @@ export default function Profile() {
                     gap: "12px",
                   }}
                 >
-                  <span>⚙️</span>
+                  <Settings size={16} aria-hidden="true" />
                   <span
                     style={{
                       flex: 1,
@@ -937,9 +938,9 @@ export default function Profile() {
             )}
 
             {[
-              { icon: "📦", label: "My Orders", path: "/orders" },
-              { icon: "❤️", label: "Wishlist", path: "/wishlist" },
-              { icon: "🛒", label: "Cart", path: "/cart" },
+              { icon: Package, label: "My Orders", path: "/orders" },
+              { icon: Heart, label: "Wishlist", path: "/wishlist" },
+              { icon: ShoppingCart, label: "Cart", path: "/cart" },
             ].map((item) => (
               <Link
                 key={item.path}
@@ -956,7 +957,7 @@ export default function Profile() {
                   borderBottom: "1px solid #f5f5f5",
                 }}
               >
-                <span>{item.icon}</span>
+                <item.icon size={16} aria-hidden="true" />
                 <span style={{ flex: 1 }}>{item.label}</span>
                 <span style={{ color: "#ccc" }}>→</span>
               </Link>
@@ -1249,7 +1250,7 @@ export default function Profile() {
             {addresses.length === 0 ? (
               <div style={{ textAlign: "center", padding: "32px 20px" }}>
                 <div style={{ fontSize: "36px", marginBottom: "10px" }}>
-                  📭
+                  <MapPin size={34} aria-hidden="true" color="#bbb" />
                 </div>
                 <p
                   style={{
@@ -1398,7 +1399,7 @@ export default function Profile() {
                             fontFamily: "'DM Sans', sans-serif",
                           }}
                         >
-                          ✏️
+                          <Pencil size={13} aria-hidden="true" />
                         </button>
                         <button
                           onClick={() => handleDeleteAddress(addr._id)}
@@ -1411,7 +1412,7 @@ export default function Profile() {
                             cursor: "pointer",
                           }}
                         >
-                          🗑️
+                          <Trash2 size={13} aria-hidden="true" color="#dc2626" />
                         </button>
                       </div>
                     </div>

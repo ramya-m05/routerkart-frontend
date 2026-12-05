@@ -7,6 +7,7 @@ import { WishlistContext } from "../../context/WishlistContext";
 import { CartContext } from "../../context/CartContext";
 import Navbar from "../../components/Navbar";
 import toast from "react-hot-toast";
+import { Heart } from "lucide-react";
 
 const styles = {
   header: {
@@ -188,7 +189,7 @@ export default function Wishlist() {
       <div style={styles.content}>
         {wishlist.length === 0 ? (
           <div style={styles.empty}>
-            <div style={{ fontSize: "56px", marginBottom: "20px" }}>🤍</div>
+            <div style={{ marginBottom: "20px", color: "#bbb" }}><Heart size={52} aria-hidden="true" /></div>
             <h3 style={styles.emptyTitle}>Your wishlist is empty</h3>
             <p style={styles.emptySubtitle}>
               Save items you love and come back to them later

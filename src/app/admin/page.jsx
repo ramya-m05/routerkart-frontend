@@ -8,6 +8,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import AdminLeadsPanel from "../../components/AdminLeadsPanel";
 import SourceBadge from "../../components/SourceBadge";
+import { Camera, ChartColumn, Cloud, IndianRupee, Layers, Package, Pencil, Search, Smartphone, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
 
 const DEFAULT_CATS = [
   "Router",
@@ -1130,7 +1131,7 @@ export default function AdminDashboard() {
                             cursor: "pointer",
                           }}
                         >
-                          ✏️
+                          <Pencil size={13} aria-hidden="true" />
                         </button>
                         <button
                           onClick={() => setDeleteCatIdx(idx)}
@@ -1146,7 +1147,7 @@ export default function AdminDashboard() {
                             opacity: inUse > 0 ? 0.4 : 1,
                           }}
                         >
-                          🗑️
+                          <Trash2 size={13} aria-hidden="true" color="#dc2626" />
                         </button>
                       </div>
                     )}
@@ -1234,13 +1235,13 @@ export default function AdminDashboard() {
                 {
                   label: "Total Customers",
                   value: customers.length,
-                  icon: "👥",
+                  icon: Users,
                   color: "#2563eb",
                 },
                 {
                   label: "With Phone",
                   value: customers.filter((c) => c.phone).length,
-                  icon: "📱",
+                  icon: Smartphone,
                   color: "#16a34a",
                 },
                 {
@@ -1252,7 +1253,7 @@ export default function AdminDashboard() {
                       d.getFullYear() === now.getFullYear()
                     );
                   }).length,
-                  icon: "🆕",
+                  icon: UserPlus,
                   color: "#7c3aed",
                 },
               ].map((s, i) => (
@@ -1267,7 +1268,7 @@ export default function AdminDashboard() {
                     gap: "12px",
                   }}
                 >
-                  <span style={{ fontSize: "22px" }}>{s.icon}</span>
+                  <s.icon size={22} aria-hidden="true" />
                   <div>
                     <p
                       style={{
@@ -1307,7 +1308,7 @@ export default function AdminDashboard() {
                 marginBottom: "14px",
               }}
             >
-              <span>🔍</span>
+              <Search size={15} aria-hidden="true" color="#888" />
               <input
                 placeholder="Search by name, email or phone..."
                 value={customerSearch}
@@ -1521,28 +1522,28 @@ export default function AdminDashboard() {
             {
               label: "Products",
               value: stats.totalProducts,
-              icon: "📦",
+              icon: Package,
             },
             {
               label: "Low Stock",
               value: stats.lowStock,
-              icon: "⚠️",
+              icon: TriangleAlert,
               danger: true,
             },
             {
               label: "Categories",
               value: categories.length,
-              icon: "🗂️",
+              icon: Layers,
             },
             {
               label: "Inventory Value",
               value: `₹${sales.revenue?.toLocaleString()}`,
-              icon: "💰",
+              icon: IndianRupee,
             },
             {
               label: "Avg. Price",
               value: `₹${sales.avgPrice}`,
-              icon: "📊",
+              icon: ChartColumn,
             },
           ].map((s, i) => (
             <div
@@ -1558,7 +1559,7 @@ export default function AdminDashboard() {
                 boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
               }}
             >
-              <span style={{ fontSize: "20px" }}>{s.icon}</span>
+              <s.icon size={20} aria-hidden="true" />
               <div style={{ minWidth: 0 }}>
                 <p
                   style={{
@@ -1629,7 +1630,7 @@ export default function AdminDashboard() {
                 background: "#f9f9f9",
               }}
             >
-              <span>🔍</span>
+              <Search size={15} aria-hidden="true" color="#888" />
               <input
                 placeholder="Search..."
                 value={searchProd}
@@ -1778,7 +1779,7 @@ export default function AdminDashboard() {
                                     fontSize: "18px",
                                   }}
                                 >
-                                  📦
+                                  <Package size={18} aria-hidden="true" color="#bbb" />
                                 </div>
                               )}
                               {imgCount > 1 && (
@@ -1983,7 +1984,7 @@ export default function AdminDashboard() {
                                 fontSize: "12px",
                               }}
                             >
-                              🗑️
+                              <Trash2 size={13} aria-hidden="true" color="#dc2626" />
                             </button>
                           </div>
                         </td>
@@ -2870,7 +2871,7 @@ export default function AdminDashboard() {
                   }
                 >
                   <span style={{ fontSize: "28px", marginBottom: "6px" }}>
-                    📸
+                    <Camera size={28} aria-hidden="true" />
                   </span>
                   <p
                     style={{
@@ -2969,7 +2970,7 @@ export default function AdminDashboard() {
                             borderRadius: "4px",
                           }}
                         >
-                          ☁️
+                          <Cloud size={10} aria-hidden="true" />
                         </div>
                       )}
                       <div
@@ -3050,7 +3051,7 @@ export default function AdminDashboard() {
                     lineHeight: 1.5,
                   }}
                 >
-                  First photo is the cover. ☁️ = already on Cloudinary. Use ← →
+                  First photo is the cover. The cloud badge means it is already on Cloudinary. Use ← →
                   to reorder.
                 </p>
               )}
@@ -3144,7 +3145,7 @@ export default function AdminDashboard() {
             }}
           >
             <div style={{ fontSize: "40px", marginBottom: "14px" }}>
-              🗑️
+              <Trash2 size={40} aria-hidden="true" color="#dc2626" />
             </div>
             <h3
               style={{
@@ -3226,7 +3227,7 @@ export default function AdminDashboard() {
             }}
           >
             <div style={{ fontSize: "36px", marginBottom: "12px" }}>
-              🗂️
+              <Layers size={36} aria-hidden="true" />
             </div>
             <h3
               style={{

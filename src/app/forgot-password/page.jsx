@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { CircleCheck, Eye, EyeOff, KeyRound } from "lucide-react";
 
 /* ── Steps ── */
 const STEP = {
@@ -261,7 +262,7 @@ export default function ForgotPassword() {
           }}
         >
           <div style={{ maxWidth: "360px", position: "relative", zIndex: 1 }}>
-            <div style={{ fontSize: "56px", marginBottom: "20px" }}>🔐</div>
+            <div style={{ marginBottom: "20px" }}><KeyRound size={52} aria-hidden="true" /></div>
             <h2
               style={{
                 fontSize: "clamp(26px,3vw,36px)",
@@ -782,7 +783,7 @@ export default function ForgotPassword() {
                       fontSize: "16px",
                     }}
                   >
-                    {showPass ? "🙈" : "👁️"}
+                    {showPass ? <EyeOff size={18} aria-label="Hide password" /> : <Eye size={18} aria-label="Show password" />}
                   </button>
                 </div>
                 {strength && (
@@ -908,7 +909,7 @@ export default function ForgotPassword() {
           {/* STEP 4 — Success */}
           {step === STEP.DONE && (
             <div style={{ textAlign: "center", padding: "20px 0" }}>
-              <div style={{ fontSize: "64px", marginBottom: "16px" }}>🎉</div>
+              <div style={{ marginBottom: "16px" }}><CircleCheck size={60} aria-hidden="true" color="#16a34a" /></div>
               <h2
                 style={{
                   fontSize: "24px",

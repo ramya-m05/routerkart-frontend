@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -111,7 +112,7 @@ export default function AdminLogin() {
               onClick={() => setShowPass(!showPass)}
               style={styles.eyeBtn}
             >
-              {showPass ? "🙈" : "👁️"}
+              {showPass ? <EyeOff size={18} aria-label="Hide password" /> : <Eye size={18} aria-label="Show password" />}
             </button>
           </div>
         </div>

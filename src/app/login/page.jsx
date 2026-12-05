@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { Eye, EyeOff } from "lucide-react";
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const isValidPhone = (v) => /^\d{10}$/.test(v.trim());
@@ -418,7 +419,7 @@ export default function Login() {
                   fontSize: "16px",
                 }}
               >
-                {showPass ? "🙈" : "👁️"}
+                {showPass ? <EyeOff size={18} aria-label="Hide password" /> : <Eye size={18} aria-label="Show password" />}
               </button>
             </div>
           </div>

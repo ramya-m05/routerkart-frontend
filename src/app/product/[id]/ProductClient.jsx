@@ -10,6 +10,7 @@ import { WishlistContext } from "../../../context/WishlistContext";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import ProductFaq from "../../../components/ProductFaq";
+import { Frown, MessageCircle, Package, TriangleAlert } from "lucide-react";
 
 const getDeliveryDate = (days = 5) => {
   const d = new Date();
@@ -733,7 +734,7 @@ export default function ProductDetails({
               marginBottom: "16px",
             }}
           >
-            😕
+            <Frown size={52} aria-hidden="true" color="#bbb" />
           </div>
 
           <h1
@@ -799,7 +800,7 @@ export default function ProductDetails({
               marginBottom: "16px",
             }}
           >
-            ⚠️
+            <TriangleAlert size={52} aria-hidden="true" color="#b45309" />
           </div>
 
           <h1
@@ -987,7 +988,7 @@ export default function ProductDetails({
                     background: "#f0f0f0",
                   }}
                 >
-                  <span style={{ fontSize: "60px" }}>📦</span>
+                  <Package size={60} aria-hidden="true" color="#ccc" />
                 </div>
               )}
 
@@ -1959,7 +1960,7 @@ export default function ProductDetails({
                 marginBottom: "18px",
               }}
             >
-              <div style={{ fontSize: "36px", marginBottom: "10px" }}>💬</div>
+              <div style={{ marginBottom: "10px", color: "#bbb" }}><MessageCircle size={34} aria-hidden="true" /></div>
               <p
                 style={{
                   fontWeight: "700",
@@ -2402,7 +2403,7 @@ export default function ProductDetails({
                             justifyContent: "center",
                           }}
                         >
-                          <span style={{ fontSize: "30px" }}>📦</span>
+                          <Package size={30} aria-hidden="true" color="#ccc" />
                         </div>
                       )}
                       {sDisc && (
