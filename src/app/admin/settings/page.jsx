@@ -508,7 +508,7 @@ export default function AdminShippingSettings() {
           }}
         >
           <h2 style={{ fontSize: "16px", fontWeight: "900", color: "#111", margin: "0 0 8px" }}>
-            D. Delhivery Live Shipping Quotation Inspector
+            C. Delhivery Live Shipping Quotation Inspector
           </h2>
           <p style={{ fontSize: "13px", color: "#666", margin: "0 0 18px" }}>
             Test live quotation calculations against your Delhivery account for any destination PIN and total packed parcel weight.
