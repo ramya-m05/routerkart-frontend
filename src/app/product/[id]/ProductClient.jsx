@@ -10,6 +10,7 @@ import { WishlistContext } from "../../../context/WishlistContext";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import ProductFaq from "../../../components/ProductFaq";
+import ProductDescription from "../../../components/ProductDescription";
 import { Frown, MessageCircle, Package, TriangleAlert } from "lucide-react";
 
 const getDeliveryDate = (days = 5) => {
@@ -1424,18 +1425,7 @@ export default function ProductDetails({
               </p>
             </div>
 
-            {product.description && (
-              <p
-                style={{
-                  color: "#555",
-                  fontSize: "14px",
-                  lineHeight: "1.75",
-                  margin: "0 0 16px",
-                }}
-              >
-                {product.description}
-              </p>
-            )}
+            {product.description && <ProductDescription text={product.description} />}
 
             <div
               style={{
