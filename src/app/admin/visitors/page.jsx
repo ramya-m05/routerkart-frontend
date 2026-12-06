@@ -158,7 +158,7 @@ export default function AdminSiteVisitors() {
 
       <div style={{ maxWidth: "1400px", margin: "0 auto", padding: isMobile ? "16px" : "20px 32px 32px" }}>
         {/* Stats */}
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: "12px", marginBottom: "18px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: "12px", marginBottom: "18px" }}>
           {[
             { label: "Today", value: stats?.todayVisitors ?? "—", note: "devices since midnight" },
             { label: "Visitors", value: stats?.visitors ?? "—", note: `devices, ${RANGES.find((r) => r.days === days)?.label.toLowerCase()}` },
@@ -175,7 +175,7 @@ export default function AdminSiteVisitors() {
 
         {/* Breakdown */}
         {stats && (
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: "12px", marginBottom: "18px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "12px", marginBottom: "18px" }}>
             <Breakdown
               title="Where visitors come from"
               rows={stats.sources.map((s) => ({ key: s.source, label: <SourceBadge source={s.source} />, count: s.count }))}
@@ -438,7 +438,7 @@ function VisitorModal({ visit, journey, onClose, onPick, isMobile }) {
           <button type="button" onClick={onClose} aria-label="Close" style={{ ...styles.lightButton, padding: "4px 10px" }}>✕</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "20px", padding: "18px 20px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "20px", padding: "18px 20px" }}>
           <div>
             {visit ? (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
