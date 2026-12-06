@@ -123,3 +123,22 @@ export function updateCartItemQty(cart = [], id, quantity) {
     return { ...item, qty: Math.min(Math.floor(parsed), maxStock) };
   });
 }
+
+/**
+ * Delivery charge for the cart, the way checkout quotes it: each product's delivery charge
+ * (0 = free) times its quantity, summed, then capped per order. Live product data wins over
+ * the copy saved in the cart; cap null/undefined = no limit.
+ */
+export function cartDeliveryCharge(cart = [], products = [], cap = null) {
+  const live = new Map((products || []).map((p) => [String(p._id), p]));
+  let total = 0;
+  for (const item of cart) {
+    const product = live.get(String(item._id)) || item;
+    const perUnit = Number(product.deliveryCharge) || 0;
+    const qty = Number(item.qty) || 0;
+    if (perUnit > 0 && qty > 0) total += perUnit * qty;
+  }
+  const limit = cap === null || cap === undefined || cap === "" ? NaN : Number(cap);
+  if (Number.isFinite(limit) && limit >= 0 && total > limit) total = limit;
+  return Math.round(total * 100) / 100;
+}

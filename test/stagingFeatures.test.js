@@ -4,6 +4,7 @@ import { sortProductsNewestFirst } from "../src/utils/productOrder.js";
 import {
   addItemToCartState,
   buyNowCartState,
+  cartDeliveryCharge,
   increaseCartItemQty,
   updateCartItemQty,
 } from "../src/context/cartHelpers.js";
@@ -351,4 +352,20 @@ test("save address consent requires login, non-duplicate valid address, and resp
     }),
     false
   );
+});
+
+test("cart delivery matches checkout: per unit, capped per order, live product data wins", () => {
+  const cart = [
+    { _id: "a", qty: 1, deliveryCharge: 50 },
+    { _id: "b", qty: 1 }, // saved before delivery charges existed
+  ];
+  const products = [{ _id: "a", deliveryCharge: 50 }, { _id: "b", deliveryCharge: 50 }];
+  assert.equal(cartDeliveryCharge(cart, products, 100), 100);
+  assert.equal(cartDeliveryCharge([{ _id: "a", qty: 1 }], products, 100), 50);
+  assert.equal(cartDeliveryCharge([{ _id: "a", qty: 3 }], products, 100), 100);
+  assert.equal(cartDeliveryCharge([{ _id: "a", qty: 3 }], products, null), 150);
+  assert.equal(cartDeliveryCharge([{ _id: "a", qty: 2 }], [{ _id: "a", deliveryCharge: 0 }], 100), 0);
+  // Not in the live list: falls back to the copy saved in the cart; missing charge = free
+  assert.equal(cartDeliveryCharge([{ _id: "z", qty: 1, deliveryCharge: 40 }], products, 100), 40);
+  assert.equal(cartDeliveryCharge([{ _id: "y", qty: 1 }], [], 100), 0);
 });

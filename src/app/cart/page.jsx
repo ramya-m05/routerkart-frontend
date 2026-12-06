@@ -1,12 +1,14 @@
 "use client";
 
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { CartContext } from "../../context/CartContext";
 import Navbar from "../../components/Navbar";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { ShoppingCart } from "lucide-react";
+import API from "../../services/api";
+import { cartDeliveryCharge } from "../../context/cartHelpers";
 
 export default function Cart() {
   const { cart, removeFromCart, increaseQty, decreaseQty } =
@@ -15,8 +17,23 @@ export default function Cart() {
   const isMobile = useIsMobile();
 
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const delivery = subtotal >= 499 ? 0 : 49;
-  const total = subtotal + delivery;
+  // Same rule as the checkout quote: product delivery charge x qty, capped per order.
+  const [pricing, setPricing] = useState({ status: "loading", products: [], cap: null });
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([API.get("/products"), API.get("/shipping/delivery-policy")])
+      .then(([productsRes, policyRes]) => {
+        if (cancelled) return;
+        const list = Array.isArray(productsRes.data) ? productsRes.data : productsRes.data?.products || [];
+        setPricing({ status: "ready", products: list, cap: policyRes.data?.maxDeliveryChargePerOrder ?? null });
+      })
+      .catch(() => !cancelled && setPricing((p) => ({ ...p, status: "error" })));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const delivery = pricing.status === "ready" ? cartDeliveryCharge(cart, pricing.products, pricing.cap) : null;
+  const total = subtotal + (delivery || 0);
   const itemCount = cart.reduce((sum, i) => sum + i.qty, 0);
 
   return (
@@ -482,10 +499,14 @@ export default function Cart() {
                   <span
                     style={{
                       fontWeight: "700",
-                      color: delivery === 0 ? "#22c55e" : "#111",
+                      color: delivery === 0 ? "#22c55e" : delivery === null ? "#999" : "#111",
                     }}
                   >
-                    {delivery === 0 ? "FREE" : `₹${delivery}`}
+                    {delivery === null
+                      ? pricing.status === "error" ? "At checkout" : "…"
+                      : delivery === 0
+                        ? "FREE"
+                        : `₹${delivery.toLocaleString()}`}
                   </span>
                 </div>
                 <div
