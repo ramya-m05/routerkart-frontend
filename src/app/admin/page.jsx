@@ -849,7 +849,7 @@ export default function AdminDashboard() {
               style={{
                 display: "grid",
                 gridTemplateColumns: isMobile
-                  ? "1fr 1fr"
+                  ? "minmax(0, 1fr)"
                   : "repeat(auto-fill, minmax(200px, 1fr))",
                 gap: "10px",
               }}
@@ -1078,7 +1078,7 @@ export default function AdminDashboard() {
               style={{
                 display: "grid",
                 gridTemplateColumns: isMobile
-                  ? "1fr 1fr"
+                  ? "repeat(2, minmax(0, 1fr))"
                   : "repeat(3, 1fr)",
                 gap: "12px",
                 marginBottom: "18px",
@@ -1365,7 +1365,7 @@ export default function AdminDashboard() {
           style={{
             display: "grid",
             gridTemplateColumns: isMobile
-              ? "1fr 1fr"
+              ? "repeat(2, minmax(0, 1fr))"
               : "repeat(5, 1fr)",
             gap: "12px",
             marginBottom: "20px",
@@ -1923,7 +1923,7 @@ export default function AdminDashboard() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+                  gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
                   gap: "14px",
                   marginBottom: "14px",
                 }}
@@ -1990,7 +1990,7 @@ export default function AdminDashboard() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+                  gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
                   gap: "14px",
                   marginBottom: "14px",
                 }}
@@ -2062,7 +2062,7 @@ export default function AdminDashboard() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+                  gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
                   gap: "14px",
                   marginBottom: "14px",
                 }}
@@ -2672,7 +2672,7 @@ export default function AdminDashboard() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+                  gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
                   gap: "14px",
                   marginBottom: "14px",
                 }}
@@ -2819,7 +2819,7 @@ export default function AdminDashboard() {
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                     gap: "8px",
                   }}
                 >
