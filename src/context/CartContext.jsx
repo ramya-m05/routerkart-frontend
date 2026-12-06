@@ -63,10 +63,10 @@ export const CartProvider = ({ children }) => {
     return outcome;
   };
 
-  const buyNowAdd = (product) => {
+  const buyNowAdd = (product, quantity = 1) => {
     let outcome = { status: "invalid", capped: false };
     setCart((prevCart) => {
-      const result = buyNowCartState(prevCart, product);
+      const result = buyNowCartState(prevCart, product, quantity);
       outcome = { status: result.status, capped: result.capped };
       if (result.cart !== prevCart) {
         persistCartImmediate(result.cart);

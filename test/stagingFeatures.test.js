@@ -71,7 +71,7 @@ test("sortProductsNewestFirst places newly added products first deterministicall
   );
 });
 
-test("Buy Now increments existing cart item by 1 without duplicates and respects stock", () => {
+test("Buy Now never adds an extra unit for an item already in the cart and respects stock", () => {
   const router = { _id: "p1", name: "AX1800", price: 2499, stock: 2 };
 
   // Absent -> added with qty 1
@@ -80,21 +80,21 @@ test("Buy Now increments existing cart item by 1 without duplicates and respects
   assert.equal(first.cart.length, 1);
   assert.equal(first.cart[0].qty, 1);
 
-  // Already in cart -> increments by 1, still 1 cart entry
+  // Already in cart -> Buy Now leaves the cart as it is (no extra unit)
   const second = buyNowCartState(first.cart, router);
-  assert.equal(second.status, "incremented");
-  assert.equal(second.cart.length, 1);
-  assert.equal(second.cart[0].qty, 2);
+  assert.equal(second.status, "in_cart");
+  assert.equal(second.cart, first.cart);
+  assert.equal(second.cart[0].qty, 1);
 
-  // At stock limit -> does not exceed stock
-  const third = buyNowCartState(second.cart, router);
-  assert.equal(third.status, "max_stock");
-  assert.equal(third.capped, true);
-  assert.equal(third.cart[0].qty, 2);
+  // Not in cart -> adds the chosen quantity, capped at stock
+  const chosen = buyNowCartState([], router, 5);
+  assert.equal(chosen.cart[0].qty, 2);
+  assert.equal(chosen.capped, true);
+  assert.equal(buyNowCartState([], { ...router, stock: 0 }).status, "out_of_stock");
 
   // Stepper increase / update also respect stock
-  assert.equal(increaseCartItemQty(second.cart, "p1").capped, true);
-  assert.equal(updateCartItemQty(second.cart, "p1", 10)[0].qty, 2);
+  assert.equal(increaseCartItemQty(chosen.cart, "p1").capped, true);
+  assert.equal(updateCartItemQty(chosen.cart, "p1", 10)[0].qty, 2);
   assert.equal(addItemToCartState([], { ...router, stock: 0 }, 1).status, "out_of_stock");
 });
 

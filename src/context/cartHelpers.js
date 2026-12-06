@@ -73,11 +73,15 @@ export function addItemToCartState(cart = [], product, quantity = 1) {
 
 /**
  * Buy Now behaviour on a product detail page:
- *  - If already in cart: increment quantity by 1 (respecting stock limit), never duplicate.
- *  - If not in cart: add with quantity 1 (respecting stock limit).
+ *  - If already in cart: leave it as it is (the shopper already chose a quantity there).
+ *  - If not in cart: add the chosen quantity (default 1, capped at stock).
  */
-export function buyNowCartState(cart = [], product) {
-  return addItemToCartState(cart, product, 1);
+export function buyNowCartState(cart = [], product, quantity = 1) {
+  const id = String(product?._id ?? "");
+  if (id && cart.some((item) => String(item._id) === id)) {
+    return { cart, status: "in_cart", capped: false };
+  }
+  return addItemToCartState(cart, product, quantity);
 }
 
 export function increaseCartItemQty(cart = [], id) {

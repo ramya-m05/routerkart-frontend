@@ -7,6 +7,7 @@ import API from "../../../services/api";
 import Navbar from "../../../components/Navbar";
 import { CartContext } from "../../../context/CartContext";
 import { WishlistContext } from "../../../context/WishlistContext";
+import NotifyMeButton, { isOutOfStock } from "../../../components/NotifyMeButton";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import ProductFaq from "../../../components/ProductFaq";
@@ -1638,16 +1639,9 @@ export default function ProductDetails({
                         toast.error("This product is out of stock");
                         return;
                       }
-                      if (cartItem) {
-                        if (Number(cartItem.qty || 0) >= maxStock) {
-                          toast(
-                            `Maximum available stock (${maxStock}) is already in your cart.`
-                          );
-                        } else {
-                          buyNowAdd(product);
-                        }
-                      } else {
-                        buyNowAdd(product);
+                      // Already in the cart: keep the quantity the shopper chose there.
+                      if (!cartItem) {
+                        buyNowAdd(product, Math.max(1, Number(qty) || 1));
                       }
                       router.push("/checkout");
                     }}
@@ -2474,7 +2468,7 @@ export default function ProductDetails({
                           </span>
                         )}
                       </div>
-                      {sCart ? (
+                      {isOutOfStock(p) ? (<NotifyMeButton product={p} style={{ padding: "7px", borderRadius: "5px" }} />) : sCart ? (
                         <div
                           onClick={(e) => e.stopPropagation()}
                           style={{
