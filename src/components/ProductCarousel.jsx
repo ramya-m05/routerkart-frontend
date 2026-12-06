@@ -7,6 +7,7 @@ import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { Heart, Package } from "lucide-react";
 import { productPath } from "../utils/seo";
+import NotifyMeButton, { isOutOfStock } from "./NotifyMeButton";
 
 function ProductCarousel({ title, products }) {
   const scrollRef = useRef(null);
@@ -166,7 +167,7 @@ function ProductCarousel({ title, products }) {
                       </span>
                     )}
 
-                  {cartItem ? (
+                  {isOutOfStock(p) ? (<NotifyMeButton product={p} style={{ textTransform: "none", letterSpacing: "0.3px", fontSize: "13px" }} />) : cartItem ? (
                     <div
                       onClick={(e) => e.stopPropagation()}
                       style={styles.qtyBox}

@@ -7,6 +7,7 @@ import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { CartContext } from "../../context/CartContext";
 import { WishlistContext } from "../../context/WishlistContext";
+import NotifyMeButton, { isOutOfStock } from "../../components/NotifyMeButton";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import { Heart, SearchX } from "lucide-react";
@@ -502,7 +503,7 @@ export default function StoreClient({ initialProducts = [] }) {
                         </span>
                       )}
 
-                    {cartItem ? (
+                    {isOutOfStock(p) ? (<NotifyMeButton product={p} style={{ marginTop: "10px", padding: isMobile ? "8px" : "10px", borderRadius: "5px", letterSpacing: "1px" }} />) : cartItem ? (
                       <div
                         onClick={(e) => e.stopPropagation()}
                         style={{
