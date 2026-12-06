@@ -281,6 +281,21 @@ export default function AdminDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* ── SIDEBAR SECTIONS (/admin?panel=leads|categories|customers) ── */
+  useEffect(() => {
+    const open = (panel) => {
+      setShowLeads(panel === "leads");
+      setShowCatPanel(panel === "categories");
+      setShowCustomers(panel === "customers");
+      if (panel === "leads") fetchEnquiries();
+    };
+    open(new URLSearchParams(window.location.search).get("panel") || "");
+    const onPanel = (e) => open(e.detail || "");
+    window.addEventListener("rk-admin-panel", onPanel);
+    return () => window.removeEventListener("rk-admin-panel", onPanel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchEnquiries is recreated each render
+  }, []);
+
   const handleEnquiryUpdated = (updated) => {
     setEnquiries((prev) => {
       const next = prev.map((e) => (e._id === updated._id ? updated : e));
@@ -733,176 +748,6 @@ export default function AdminDashboard() {
             >
               Dashboard
             </h1>
-          </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button
-              onClick={() => setShowCatPanel((v) => !v)}
-              style={{
-                padding: "10px 16px",
-                background: showCatPanel
-                  ? "#FEE12B"
-                  : "rgba(255,255,255,0.08)",
-                color: showCatPanel ? "#111" : "white",
-                border: `1px solid ${
-                  showCatPanel ? "#FEE12B" : "rgba(255,255,255,0.15)"
-                }`,
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-            >
-              Categories {showCatPanel ? "▲" : "▼"}
-            </button>
-            <button
-              onClick={() => setShowCustomers((v) => !v)}
-              style={{
-                padding: "10px 16px",
-                background: showCustomers
-                  ? "#FEE12B"
-                  : "rgba(255,255,255,0.08)",
-                color: showCustomers ? "#111" : "white",
-                border: `1px solid ${
-                  showCustomers ? "#FEE12B" : "rgba(255,255,255,0.15)"
-                }`,
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-            >
-              Customers {showCustomers ? "▲" : "▼"}
-            </button>
-            <button
-              onClick={() => router.push("/admin/settings")}
-              style={{
-                padding: "10px 16px",
-                background: "#FEE12B",
-                color: "#111",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "800",
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-            >
-              Delivery Settings
-            </button>
-            <button
-              onClick={() => {
-                setShowLeads((v) => {
-                  const next = !v;
-                  if (next) fetchEnquiries();
-                  return next;
-                });
-              }}
-              style={{
-                padding: "10px 16px",
-                background: showLeads
-                  ? "#FEE12B"
-                  : "rgba(255,255,255,0.08)",
-                color: showLeads ? "#111" : "white",
-                border: `1px solid ${
-                  showLeads ? "#FEE12B" : "rgba(255,255,255,0.15)"
-                }`,
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
-            >
-              <span>Leads {showLeads ? "▲" : "▼"}</span>
-              {enquiryCounts.new > 0 && (
-                <span
-                  style={{
-                    background: "#ef4444",
-                    color: "#fff",
-                    fontSize: "11px",
-                    fontWeight: "900",
-                    padding: "1px 7px",
-                    borderRadius: "999px",
-                  }}
-                >
-                  {enquiryCounts.new}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => router.push("/admin/visitors")}
-              style={{
-                padding: "10px 16px",
-                background: "rgba(255,255,255,0.08)",
-                color: "white",
-                border: "1px solid rgba(255,255,255,0.15)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-            >
-              Site Visitors
-            </button>
-            <button
-              onClick={() => router.push("/admin/orders")}
-              style={{
-                padding: "10px 16px",
-                background: "rgba(255,255,255,0.08)",
-                color: "white",
-                border: "1px solid rgba(255,255,255,0.15)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
-            >
-              <span>Orders</span>
-              {unseenOrderCount > 0 && (
-                <span
-                  aria-label={`${unseenOrderCount} new unseen orders`}
-                  style={{
-                    background: "#ef4444",
-                    color: "#fff",
-                    fontSize: "11px",
-                    fontWeight: "900",
-                    padding: "1px 7px",
-                    borderRadius: "999px",
-                  }}
-                >
-                  {unseenOrderCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => {
-                if (typeof window !== "undefined") localStorage.clear();
-                router.push("/admin/login");
-              }}
-              style={{
-                padding: "10px 16px",
-                background: "#dc2626",
-                color: "white",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-            >
-              Logout
-            </button>
           </div>
         </div>
       </div>

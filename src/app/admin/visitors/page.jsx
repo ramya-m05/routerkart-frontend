@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import API from "../../../services/api";
 import SourceBadge from "../../../components/SourceBadge";
 import { useIsMobile } from "../../../hooks/useIsMobile";
@@ -37,6 +36,8 @@ export default function AdminSiteVisitors() {
   const router = useRouter();
   const isMobile = useIsMobile();
   const [days, setDays] = useState(7);
+  // "devices": one row per device (default); "all": every page view.
+  const [view, setView] = useState("devices");
   const [event, setEvent] = useState("");
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
@@ -65,7 +66,15 @@ export default function AdminSiteVisitors() {
     setError("");
     try {
       const res = await API.get("/visits/admin", {
-        params: { days, event: event || undefined, source: source || undefined, search: query || undefined, page, limit: 50 },
+        params: {
+          days,
+          group: view === "devices" ? "device" : undefined,
+          event: event || undefined,
+          source: source || undefined,
+          search: query || undefined,
+          page,
+          limit: 50,
+        },
       });
       setData(res.data);
     } catch (err) {
@@ -73,7 +82,7 @@ export default function AdminSiteVisitors() {
     } finally {
       setLoading(false);
     }
-  }, [days, event, source, query, page, handleAuthError]);
+  }, [days, view, event, source, query, page, handleAuthError]);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) {
@@ -122,43 +131,39 @@ export default function AdminSiteVisitors() {
   const stats = data?.stats;
   const topSource = stats?.sources?.[0];
   const visits = data?.visits || [];
+  const devices = data?.devices || [];
 
   return (
     <div style={{ minHeight: "100vh", background: "#F7F7F5", fontFamily: "'DM Sans', sans-serif" }}>
-      <div style={{ background: "#111", color: "white", padding: isMobile ? "16px" : "20px 40px" }}>
-        <div style={{ maxWidth: "1400px", margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          <div>
-            <Link href="/admin" style={{ color: "#FEE12B", fontSize: "12px", fontWeight: 700, textDecoration: "none" }}>
-              ← Dashboard
-            </Link>
-            <h1 style={{ margin: "4px 0 0", fontSize: isMobile ? "20px" : "24px", fontWeight: 900 }}>Site Visitors</h1>
-            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "rgba(255,255,255,0.6)" }}>
-              Who is visiting routerkart.in, where they came from and what they looked at
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            {RANGES.map((r) => (
-              <button
-                key={r.days}
-                type="button"
-                onClick={() => { setDays(r.days); setPage(1); }}
-                style={{ ...styles.pill, ...(days === r.days ? styles.pillActive : {}) }}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+      <div style={{ maxWidth: "1400px", margin: "0 auto", padding: isMobile ? "16px 16px 0" : "28px 32px 0", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "12px", flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: isMobile ? "24px" : "32px", fontWeight: 900, letterSpacing: "-0.8px", color: "#111" }}>Website Visitors</h1>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#666" }}>
+            Each device appears once, with the page it landed on, where it came from and how many pages it viewed.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          {RANGES.map((r) => (
+            <button
+              key={r.days}
+              type="button"
+              onClick={() => { setDays(r.days); setPage(1); }}
+              style={{ ...styles.pill, ...(days === r.days ? styles.pillActive : {}) }}
+            >
+              {r.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div style={{ maxWidth: "1400px", margin: "0 auto", padding: isMobile ? "16px" : "24px 40px" }}>
+      <div style={{ maxWidth: "1400px", margin: "0 auto", padding: isMobile ? "16px" : "20px 32px 32px" }}>
         {/* Stats */}
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: "12px", marginBottom: "18px" }}>
           {[
-            { label: "Visitors", value: stats?.visitors ?? "—", note: "unique browsers" },
-            { label: "Page views", value: stats?.pageViews ?? "—", note: "pages opened" },
+            { label: "Today", value: stats?.todayVisitors ?? "—", note: "devices since midnight" },
+            { label: "Visitors", value: stats?.visitors ?? "—", note: `devices, ${RANGES.find((r) => r.days === days)?.label.toLowerCase()}` },
+            { label: "Page views", value: stats?.pageViews ?? "—", note: topSource ? `top source: ${topSource.source}` : "pages opened" },
             { label: "WhatsApp clicks", value: stats?.whatsappClicks ?? "—", note: "chat buttons tapped" },
-            { label: "Top source", value: topSource?.source || "—", note: topSource ? `${topSource.count} visitors` : "no visits yet" },
           ].map((card) => (
             <div key={card.label} style={styles.card}>
               <p style={styles.cardLabel}>{card.label}</p>
@@ -194,6 +199,10 @@ export default function AdminSiteVisitors() {
 
         {/* Filters */}
         <div style={{ ...styles.card, display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: "12px" }}>
+          <select value={view} onChange={(e) => { setView(e.target.value); setPage(1); }} style={{ ...styles.select, fontWeight: 700 }} aria-label="List">
+            <option value="devices">One row per device</option>
+            <option value="all">Every page view</option>
+          </select>
           <select value={event} onChange={(e) => { setEvent(e.target.value); setPage(1); }} style={styles.select} aria-label="Activity type">
             {EVENTS.map((ev) => <option key={ev.key} value={ev.key}>{ev.label}</option>)}
           </select>
@@ -221,6 +230,61 @@ export default function AdminSiteVisitors() {
         {error && <p style={{ color: "#dc2626", fontWeight: 700, fontSize: "13px" }}>{error}</p>}
 
         {/* Table */}
+        {view === "devices" ? (
+          <div style={{ ...styles.card, padding: 0, overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "900px" }}>
+              <thead>
+                <tr style={{ background: "#FAFAF8" }}>
+                  {["#", "Page visited", "Location", "Source", "Device & browser", "Last seen", "Details"].map((h) => (
+                    <th key={h} style={styles.th}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {devices.length === 0 && (
+                  <tr>
+                    <td colSpan={7} style={{ padding: "28px", textAlign: "center", color: "#888", fontSize: "13px" }}>
+                      {loading ? "Loading visitors…" : "No visitors match these filters."}
+                    </td>
+                  </tr>
+                )}
+                {devices.map((d, i) => (
+                  <tr key={d.deviceKey} style={{ borderTop: "1px solid #f0f0f0" }}>
+                    <td style={{ ...styles.td, color: "#999", width: "40px" }}>{(data.page - 1) * 50 + i + 1}</td>
+                    <td style={styles.td}>
+                      <code style={{ fontSize: "12px", wordBreak: "break-all" }}>{d.page}</code>
+                      <span style={{ display: "block", fontSize: "11px", color: "#888", marginTop: "3px" }}>
+                        {d.pageViews} {d.pageViews === 1 ? "page" : "pages"}
+                        {d.whatsappClicks > 0 && <span style={{ ...styles.waTag, marginLeft: "6px" }}>WhatsApp ×{d.whatsappClicks}</span>}
+                      </span>
+                    </td>
+                    <td style={styles.td}>{place(d)}</td>
+                    <td style={styles.td}>
+                      <SourceBadge source={d.source} title={d.referrer || d.utmSource || "No referrer"} />
+                    </td>
+                    <td style={styles.td}>
+                      <span style={{ fontWeight: 700 }}>{d.device || "—"}</span>
+                      <span style={{ color: "#888" }}> / {d.browser || "—"}</span>
+                    </td>
+                    <td style={{ ...styles.td, whiteSpace: "nowrap", color: "#555" }}>
+                      {formatDateTime(d.lastSeen)}
+                      <span style={d.isNew ? styles.newTag : styles.returningTag}>{d.isNew ? "New" : "Returning"}</span>
+                    </td>
+                    <td style={{ ...styles.td, textAlign: "right" }}>
+                      <button
+                        type="button"
+                        onClick={() => (d.visitorId ? openJourney(d.visitorId, d) : setSelected(d))}
+                        style={styles.viewButton}
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div style={{ ...styles.card, padding: 0, overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "820px" }}>
             <thead>
@@ -268,12 +332,14 @@ export default function AdminSiteVisitors() {
           </table>
         </div>
 
+        )}
+
         {data && data.pages > 1 && (
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px", marginTop: "14px" }}>
             <button type="button" style={styles.lightButton} disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
               ← Newer
             </button>
-            <span style={{ fontSize: "13px", color: "#555" }}>Page {data.page} of {data.pages} · {data.total} records</span>
+            <span style={{ fontSize: "13px", color: "#555" }}>Page {data.page} of {data.pages} · {data.total} {view === "devices" ? "devices" : "records"}</span>
             <button type="button" style={styles.lightButton} disabled={page >= data.pages || loading} onClick={() => setPage((p) => p + 1)}>
               Older →
             </button>
@@ -444,7 +510,9 @@ function VisitorModal({ visit, journey, onClose, onPick, isMobile }) {
 }
 
 const styles = {
-  pill: { padding: "8px 14px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.08)", color: "white", fontWeight: 700, fontSize: "13px", cursor: "pointer", fontFamily: "inherit" },
+  pill: { padding: "8px 14px", borderRadius: "8px", border: "1px solid #e5e5e5", background: "white", color: "#111", fontWeight: 700, fontSize: "13px", cursor: "pointer", fontFamily: "inherit" },
+  newTag: { display: "inline-block", marginLeft: "8px", fontSize: "10px", fontWeight: 800, color: "#1d4ed8", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "4px", padding: "1px 6px" },
+  returningTag: { display: "inline-block", marginLeft: "8px", fontSize: "10px", fontWeight: 800, color: "#555", background: "#F4F4F5", border: "1px solid #E4E4E7", borderRadius: "4px", padding: "1px 6px" },
   pillActive: { background: "#FEE12B", color: "#111", borderColor: "#FEE12B" },
   card: { background: "white", borderRadius: "12px", padding: "16px", border: "1px solid #ececec", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
   cardLabel: { fontSize: "10px", fontWeight: 800, letterSpacing: "1.5px", textTransform: "uppercase", color: "#999", margin: 0 },
