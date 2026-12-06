@@ -1,4 +1,4 @@
-import { getLeadAttribution } from "../../utils/visitTracking";
+import { getLeadAttribution } from "../../utils/visitTracking.js";
 const STORAGE_PREFIX = "routerkart.checkout-attempt.v1:";
 const LOCK_PREFIX = "routerkart.checkout-lock.v1:";
 const CHECKOUT_CHANNEL = "routerkart-checkout";

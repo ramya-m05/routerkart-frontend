@@ -1,4 +1,4 @@
-import API from "../services/api";
+import API from "../services/api.js";
 
 /*
  * First-party visit tracking for the admin "Site Visitors" page and lead source.
