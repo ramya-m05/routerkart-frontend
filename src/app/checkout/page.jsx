@@ -97,13 +97,6 @@ const INDIAN_STATES = [
 
 const VALID_SERVICE_MODES = new Set(["Surface", "Express"]);
 
-/** "1 day" / "3 days", or "" when Delhivery gave no estimate. */
-function formatDeliveryDays(days) {
-  const n = Number(days);
-  if (!Number.isFinite(n) || n <= 0) return "";
-  return `${n} day${n === 1 ? "" : "s"}`;
-}
-
 const autofillNoteStyle = {
   fontSize: "11px",
   color: "#15803d",
@@ -220,11 +213,8 @@ export default function Checkout() {
   const [quoteContext, setQuoteContext] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
-  const [quoteAccepted, setQuoteAccepted] = useState(false);
-  // "" until the customer picks; the backend then quotes the cheaper of Surface/Express.
-  const [serviceModeChoice, setServiceModeChoice] = useState("");
-  // Last Surface/Express prices, kept while a re-quote for the other mode is in flight.
-  const [serviceOptionsState, setServiceOptionsState] = useState({ key: "", options: [] });
+  // Customers don't pick a courier mode; the admin chooses Surface/Express when booking.
+  const serviceModeChoice = "";
   const quoteRequestRef = useRef(0);
 
   // ── Checkout draft & saved address consent state ──
@@ -324,7 +314,6 @@ export default function Checkout() {
       quoteRequestRef.current += 1;
       setShippingQuote(null);
       setQuoteContext(null);
-      setQuoteAccepted(false);
       setQuoteError("");
       setQuoteLoading(false);
     }
@@ -621,10 +610,6 @@ export default function Checkout() {
     serviceMode: serviceModeChoice,
   });
   const currentQuoteKey = JSON.stringify(currentQuoteContext);
-  // Same lane/cart/payment regardless of the chosen mode: the options stay valid.
-  const serviceOptionsKey = JSON.stringify({ ...currentQuoteContext, serviceMode: "" });
-  const serviceOptions =
-    serviceOptionsState.key === serviceOptionsKey ? serviceOptionsState.options : [];
   const unresolvedCartMismatch = Boolean(
     savedAttempt && !attemptMatchesCart(savedAttempt, cart)
   );
@@ -660,14 +645,12 @@ export default function Checkout() {
     if (pinStateMismatch.mismatch) {
       setShippingQuote(null);
       setQuoteContext(null);
-      setQuoteAccepted(false);
       setQuoteError(pinStateMismatch.message);
       return;
     }
     if (lookupStatus === "not_found") {
       setShippingQuote(null);
       setQuoteContext(null);
-      setQuoteAccepted(false);
       setQuoteError("Please enter a valid 6-digit Indian PIN code.");
       return;
     }
@@ -685,11 +668,9 @@ export default function Checkout() {
       paymentMode,
       serviceMode: serviceModeChoice,
     });
-    const optionsKey = JSON.stringify({ ...requestedContext, serviceMode: "" });
     const requestId = ++quoteRequestRef.current;
     setQuoteLoading(true);
     setQuoteError("");
-    setQuoteAccepted(false);
     setShippingQuote(null);
     setQuoteContext(null);
     try {
@@ -703,12 +684,8 @@ export default function Checkout() {
         phone: phone.toString(),
         destinationPin: pincode,
         paymentMode,
-        ...(serviceModeChoice ? { serviceMode: serviceModeChoice } : {}),
       });
       if (requestId !== quoteRequestRef.current) return;
-      if (Array.isArray(response.data?.serviceOptions)) {
-        setServiceOptionsState({ key: optionsKey, options: response.data.serviceOptions });
-      }
       const returnedMode = response.data?.pricing?.serviceMode;
       if (!returnedMode || !VALID_SERVICE_MODES.has(returnedMode)) {
         setQuoteError("Backend shipping quote did not provide a supported service mode (Surface / Express).");
@@ -726,7 +703,7 @@ export default function Checkout() {
         setQuoteError("This pincode is not serviceable for delivery.");
       } else {
         setQuoteError(
-          err?.response?.data?.message || "Could not get shipping quote. Please try again."
+          err?.response?.data?.message || "Could not calculate the delivery charge. Please try again."
         );
       }
       setShippingQuote(null);
@@ -749,7 +726,6 @@ export default function Checkout() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- invalidate stale quote before re-quoting
       setShippingQuote(null);
       setQuoteContext(null);
-      setQuoteAccepted(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -968,7 +944,6 @@ export default function Checkout() {
       quoteRequestRef.current += 1;
       setShippingQuote(null);
       setQuoteContext(null);
-      setQuoteAccepted(false);
       setQuoteError("");
       setAttemptRestoreState({ restoring: false, reconciling: false, error: "" });
       toast.success("Original attempt items restored. Recalculating shipping quote...");
@@ -1047,11 +1022,7 @@ export default function Checkout() {
       return false;
     }
     if (!quoteIsCurrent) {
-      toast.error("Please wait for an updated shipping quote for your current cart and address.");
-      return false;
-    }
-    if (!quoteAccepted) {
-      toast.error("Please accept the shipping quote before proceeding");
+      toast.error("Please wait for the delivery charge to update for your current cart and address.");
       return false;
     }
     const mode = shippingQuote?.pricing?.serviceMode;
@@ -1494,7 +1465,6 @@ export default function Checkout() {
           // Drop the rejected quote so a fresh one is requested and must be re-accepted.
           setShippingQuote(null);
           setQuoteContext(null);
-          setQuoteAccepted(false);
         }
         if (activeAttempt && authenticatedUserId) {
           try {
@@ -2385,7 +2355,7 @@ export default function Checkout() {
             {quoteLoading && (
               <div style={{ textAlign: "center", padding: "20px 0", color: "#999" }}>
                 <p style={{ fontSize: "13px", fontWeight: "600" }}>
-                  Calculating shipping...
+                  Calculating delivery charge...
                 </p>
               </div>
             )}
@@ -2440,61 +2410,15 @@ export default function Checkout() {
                     cursor: "pointer",
                   }}
                 >
-                  Get Shipping Quote
+                  Calculate Delivery Charge
                 </button>
               </div>
             )}
 
             {!quoteLoading && !quoteIsCurrent && pincode.length !== 6 && (
               <p style={{ fontSize: "13px", color: "#999", textAlign: "center" }}>
-                Enter your 6-digit pincode to see shipping rates.
+                Enter your 6-digit pincode to see the delivery charge.
               </p>
-            )}
-
-            {serviceOptions.length > 0 && pincode.length === 6 && (
-              <div
-                role="radiogroup"
-                aria-label="Delivery speed"
-                style={{ display: "grid", gridTemplateColumns: `repeat(${serviceOptions.length}, 1fr)`, gap: "10px", marginBottom: "12px" }}
-              >
-                {serviceOptions.map((option) => {
-                  const selected = (quoteIsCurrent ? resolvedServiceMode : serviceModeChoice) === option.serviceMode;
-                  const days = formatDeliveryDays(option.estimatedDeliveryDays);
-                  return (
-                    <button
-                      key={option.serviceMode}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      disabled={quoteLoading}
-                      onClick={() => {
-                        if (selected) return;
-                        setQuoteAccepted(false);
-                        setServiceModeChoice(option.serviceMode);
-                      }}
-                      style={{
-                        textAlign: "left",
-                        padding: "12px 14px",
-                        borderRadius: "10px",
-                        border: selected ? "2px solid #111" : "1px solid #ddd",
-                        background: selected ? "#FFFBEA" : "#fff",
-                        cursor: quoteLoading ? "wait" : "pointer",
-                        opacity: quoteLoading && !selected ? 0.6 : 1,
-                      }}
-                    >
-                      <div style={{ fontSize: "16px", fontWeight: 800, color: "#16a34a" }}>
-                        ₹{Number(option.deliveryCharge).toLocaleString()}
-                      </div>
-                      <div style={{ fontSize: "13px", fontWeight: 700, color: "#111", marginTop: "2px" }}>
-                        {option.serviceMode === "Express" ? "Express" : "Surface"}
-                      </div>
-                      <div style={{ fontSize: "12px", color: "#666", marginTop: "2px" }}>
-                        {days ? `Est. ${days}` : "Delivery time shown after dispatch"}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
             )}
 
             {quoteIsCurrent && shippingQuote && (
@@ -2510,7 +2434,6 @@ export default function Checkout() {
                   {[
                     ["Product Subtotal", `₹${subtotal.toLocaleString()}`, "#111"],
                     ["Delivery Charge", deliveryCharge === 0 ? "FREE" : `₹${deliveryCharge.toLocaleString()}`, deliveryCharge === 0 ? "#22c55e" : "#111"],
-                    ...(codCharge > 0 ? [["COD Charge", `₹${codCharge.toLocaleString()}`, "#cc8800"]] : []),
                     ...(codAdvance > 0 ? [
                       ["Pay Now (Advance)", `₹${codAdvance.toLocaleString()}`, "#cc8800"],
                       ["Pay on Delivery", `₹${codOnDelivery.toLocaleString()}`, "#22863a"],
@@ -2531,51 +2454,10 @@ export default function Checkout() {
                     </div>
                   ))}
                 </div>
-                {resolvedServiceMode && (
-                  <p style={{ fontSize: "11px", color: "#999", margin: "0 0 8px" }}>
-                    Shipping mode: <strong>{resolvedServiceMode}</strong>
-                    {formatDeliveryDays(shippingQuote.quotation?.estimatedDeliveryDays) && (
-                      <> · est. {formatDeliveryDays(shippingQuote.quotation.estimatedDeliveryDays)}</>
-                    )}
-                    {shippingQuote.pricing?.delhiveryQuotedAmount != null && (
-                      <> (Delhivery: ₹{shippingQuote.pricing.delhiveryQuotedAmount})</>
-                    )}
-                  </p>
-                )}
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: "10px",
-                    cursor: "pointer",
-                    padding: "8px 0",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={quoteAccepted}
-                    onChange={(e) => setQuoteAccepted(e.target.checked)}
-                    style={{
-                      accentColor: "#FEE12B",
-                      width: "16px",
-                      height: "16px",
-                      flexShrink: 0,
-                      marginTop: "2px",
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      color: "#555",
-                      fontWeight: "600",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    I accept the shipping quote of ₹{deliveryCharge.toLocaleString()} delivery
-                    {codCharge > 0 && ` + ₹${codCharge.toLocaleString()} COD charge`}
-                    {" "}for a total of ₹{grandTotal.toLocaleString()}
-                  </span>
-                </label>
+                <p style={{ fontSize: "12px", color: "#666", margin: "0 0 4px", lineHeight: 1.5 }}>
+                  Shipped with Delhivery. Your AWB number and tracking link appear in My Orders once the
+                  order is dispatched.
+                </p>
               </div>
             )}
           </div>
@@ -2988,21 +2870,6 @@ export default function Checkout() {
               </span>
             </div>
 
-            {quoteIsCurrent && codCharge > 0 && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginTop: "4px",
-                }}
-              >
-                <span style={{ color: "#cc8800", fontSize: "13px", fontWeight: "600" }}>COD Fee</span>
-                <span style={{ fontWeight: "700", color: "#cc8800" }}>
-                  ₹{codCharge.toLocaleString()}
-                </span>
-              </div>
-            )}
-
             {quoteIsCurrent && paymentMode === "cod" && codAdvance > 0 && (
               <>
                 <div
@@ -3257,7 +3124,6 @@ export default function Checkout() {
               disabled={
                 loading ||
                 !quoteIsCurrent ||
-                !quoteAccepted ||
                 pinStateMismatch.mismatch ||
                 lookupStatus === "not_found" ||
                 otherTabBusy ||
@@ -3276,7 +3142,6 @@ export default function Checkout() {
                 cursor:
                   loading ||
                   !quoteIsCurrent ||
-                  !quoteAccepted ||
                   pinStateMismatch.mismatch ||
                   lookupStatus === "not_found" ||
                   otherTabBusy ||
@@ -3289,7 +3154,6 @@ export default function Checkout() {
                 opacity:
                   loading ||
                   !quoteIsCurrent ||
-                  !quoteAccepted ||
                   pinStateMismatch.mismatch ||
                   lookupStatus === "not_found" ||
                   otherTabBusy ||
@@ -3316,7 +3180,7 @@ export default function Checkout() {
                 : pinStateMismatch.mismatch
                 ? "Fix PIN / State Mismatch First"
                 : !quoteIsCurrent
-                ? "Get Shipping Quote First"
+                ? "Calculate Delivery Charge First"
                 : paymentMode === "cod"
                 ? codAdvance > 0
                   ? `Pay ₹${codAdvance.toLocaleString()} Advance →`

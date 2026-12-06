@@ -63,6 +63,7 @@ export default function AdminDashboard() {
   const [packageWidth, setPackageWidth] = useState("");
   const [packageHeight, setPackageHeight] = useState("");
   const [deliveryDays, setDeliveryDays] = useState("5");
+  const [deliveryCharge, setDeliveryCharge] = useState("0"); // ₹ per unit, 0 = free
   const [advancePayment, setAdvancePayment] = useState(false);
   const [advanceAmount, setAdvanceAmount] = useState("");
   const [returnEligible, setReturnEligible] = useState(false);
@@ -422,6 +423,10 @@ export default function AdminDashboard() {
       toast.error("Enter valid delivery days (min 1)");
       return false;
     }
+    if (deliveryCharge === "" || isNaN(deliveryCharge) || +deliveryCharge < 0) {
+      toast.error("Enter a delivery charge of 0 (free) or more");
+      return false;
+    }
     if (!weight || isNaN(weight) || +weight <= 0) {
       toast.error("Product weight is compulsory (must be > 0 grams)");
       return false;
@@ -464,6 +469,7 @@ export default function AdminDashboard() {
     fd.append("stock", Number(stock));
     fd.append("category", category);
     fd.append("deliveryDays", Number(deliveryDays) || 5);
+    fd.append("deliveryCharge", Number(deliveryCharge) || 0);
     fd.append("advancePayment", advancePayment ? "true" : "false");
     fd.append(
       "advanceAmount",
@@ -561,6 +567,7 @@ export default function AdminDashboard() {
     setPackageWidth(p.packageWidth ? String(p.packageWidth) : "");
     setPackageHeight(p.packageHeight ? String(p.packageHeight) : "");
     setDeliveryDays(p.deliveryDays || "5");
+    setDeliveryCharge(Number(p.deliveryCharge) > 0 ? String(p.deliveryCharge) : "0");
     setAdvancePayment(Boolean(p.advancePayment));
     setAdvanceAmount(p.advanceAmount ? String(p.advanceAmount) : "");
     setReturnEligible(Boolean(p.returnEligible));
@@ -599,6 +606,7 @@ export default function AdminDashboard() {
     setPackageWidth("");
     setPackageHeight("");
     setDeliveryDays("5");
+    setDeliveryCharge("0");
     setAdvancePayment(false);
     setAdvanceAmount("");
     setReturnEligible(false);
@@ -1955,6 +1963,18 @@ export default function AdminDashboard() {
                           >
                             {p.deliveryDays || 5}d
                           </span>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: "700",
+                              color: Number(p.deliveryCharge) > 0 ? "#555" : "#16a34a",
+                              marginTop: "2px",
+                            }}
+                          >
+                            {Number(p.deliveryCharge) > 0
+                              ? `₹${Number(p.deliveryCharge).toLocaleString("en-IN")} ship`
+                              : "Free ship"}
+                          </div>
                         </td>
                         <td style={{ padding: "12px 14px" }}>
                           <div style={{ display: "flex", gap: "6px" }}>
@@ -2270,6 +2290,50 @@ export default function AdminDashboard() {
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* DELIVERY CHARGE */}
+              <div style={{ marginBottom: "14px" }}>
+                <label style={lbl}>
+                  Delivery Charge (₹ per unit) <Req />
+                </label>
+                <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                  <input
+                    style={{ ...inp, flex: "1 1 160px", opacity: Number(deliveryCharge) === 0 ? 0.6 : 1 }}
+                    placeholder="e.g. 60"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={deliveryCharge}
+                    onChange={(e) => setDeliveryCharge(e.target.value)}
+                    onFocus={fo}
+                    onBlur={bl}
+                  />
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      fontSize: "13px",
+                      fontWeight: "700",
+                      color: "#166534",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={deliveryCharge !== "" && Number(deliveryCharge) === 0}
+                      onChange={(e) => setDeliveryCharge(e.target.checked ? "0" : "")}
+                      style={{ accentColor: "#16a34a", width: "16px", height: "16px" }}
+                    />
+                    Free delivery
+                  </label>
+                </div>
+                <p style={{ fontSize: "11px", color: "#888", margin: "4px 0 0" }}>
+                  Charged to the customer for each unit in the cart. The Delhivery shipment is booked
+                  from the order page.
+                </p>
               </div>
 
               {/* SHIPPING MEASUREMENTS */}

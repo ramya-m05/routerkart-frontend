@@ -34,6 +34,18 @@ export default function OrderHistory() {
           <div key={order._id} style={card}>
             <h4>Order {formatOrderNumber(order)}</h4>
             <p>Status: {order.status}</p>
+            {order.shipment?.awb && !order.shipment.cancelledAt && (
+              <p>
+                AWB {order.shipment.awb} ·{" "}
+                <a
+                  href={`https://www.delhivery.com/track/package/${encodeURIComponent(order.shipment.awb)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Track on Delhivery
+                </a>
+              </p>
+            )}
 
             {order.items.map((item, i) => (
               <div key={i} style={row}>

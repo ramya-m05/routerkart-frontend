@@ -8,6 +8,22 @@ import Navbar from "../../components/Navbar";
 import { Package } from "lucide-react";
 import { formatOrderNumber } from "../../utils/orderNumber";
 
+const trackingUrl = (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`;
+
+/** The booked Delhivery shipment, or null before dispatch / after cancellation. */
+function activeShipment(order) {
+  const s = order.shipment;
+  if (!s?.awb || s.cancelledAt || /cancel/i.test(s.status || "")) return null;
+  const scans = Array.isArray(s.trackingScans) ? s.trackingScans : [];
+  const last = scans[scans.length - 1];
+  return {
+    awb: s.awb,
+    status: last?.status || s.status || "Shipment created",
+    location: last?.location || "",
+    when: last?.statusDateTime || "",
+  };
+}
+
 const STATUS_STYLE = {
   pending: { color: "#cc8800", bg: "#FFFCEB" },
   confirmed: { color: "#2563eb", bg: "#EFF6FF" },
@@ -114,6 +130,39 @@ const styles = {
     background: "#FFFCEB",
     borderRadius: "8px",
     border: "1px solid #FEE12B",
+  },
+  trackLink: {
+    display: "inline-block",
+    marginTop: "4px",
+    fontSize: "12px",
+    fontWeight: "800",
+    color: "#2563eb",
+    textDecoration: "none",
+  },
+  shipBox: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    flexWrap: "wrap",
+    marginBottom: "16px",
+    padding: "12px 14px",
+    background: "#EFF6FF",
+    border: "1px solid #BFDBFE",
+    borderRadius: "8px",
+  },
+  shipLabel: { margin: 0, fontSize: "11px", fontWeight: "800", color: "#1d4ed8", textTransform: "uppercase", letterSpacing: "0.5px" },
+  shipAwb: { margin: "2px 0 0", fontSize: "14px", fontWeight: "800", color: "#111" },
+  shipStatus: { margin: "2px 0 0", fontSize: "12px", color: "#555" },
+  trackBtn: {
+    padding: "8px 14px",
+    background: "#111",
+    color: "#fff",
+    borderRadius: "8px",
+    fontSize: "13px",
+    fontWeight: "800",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
   },
   spinner: {
     width: "36px",
@@ -224,6 +273,7 @@ export default function Orders() {
                 STATUS_STYLE[order.status?.toLowerCase()] ||
                 STATUS_STYLE.pending;
               const isExpanded = expandedId === order._id;
+              const shipment = activeShipment(order);
 
               return (
                 <div key={order._id} style={styles.orderCard}>
@@ -288,6 +338,17 @@ export default function Orders() {
                         {order.items?.length !== 1 ? "s" : ""} ·{" "}
                         {formatDate(order.createdAt)}
                       </p>
+                      {shipment && (
+                        <a
+                          href={trackingUrl(shipment.awb)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={styles.trackLink}
+                        >
+                          Track order ↗
+                        </a>
+                      )}
                     </div>
 
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
@@ -325,6 +386,29 @@ export default function Orders() {
                   {/* EXPANDED */}
                   {isExpanded && (
                     <div style={styles.expandSection}>
+                      {shipment && (
+                        <div style={styles.shipBox}>
+                          <div style={{ minWidth: 0 }}>
+                            <p style={styles.shipLabel}>Shipped with Delhivery</p>
+                            <p style={styles.shipAwb}>
+                              AWB <span style={{ fontFamily: "monospace" }}>{shipment.awb}</span>
+                            </p>
+                            <p style={styles.shipStatus}>
+                              {shipment.status}
+                              {shipment.location ? ` · ${shipment.location}` : ""}
+                              {shipment.when ? ` · ${shipment.when}` : ""}
+                            </p>
+                          </div>
+                          <a
+                            href={trackingUrl(shipment.awb)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={styles.trackBtn}
+                          >
+                            Track on Delhivery ↗
+                          </a>
+                        </div>
+                      )}
                       <div
                         style={{
                           display: "flex",
@@ -431,10 +515,16 @@ export default function Orders() {
                           </span>
                           {order.address || "—"}
                         </div>
-                        <div
-                          style={{ fontWeight: "900", fontSize: "16px" }}
-                        >
-                          Total: ₹{order.totalAmount?.toLocaleString()}
+                        <div style={{ textAlign: "right" }}>
+                          <div style={{ fontSize: "12px", color: "#666", marginBottom: "2px" }}>
+                            Delivery:{" "}
+                            {Number(order.delivery) > 0
+                              ? `₹${Number(order.delivery).toLocaleString()}`
+                              : "FREE"}
+                          </div>
+                          <div style={{ fontWeight: "900", fontSize: "16px" }}>
+                            Total: ₹{order.totalAmount?.toLocaleString()}
+                          </div>
                         </div>
                       </div>
 

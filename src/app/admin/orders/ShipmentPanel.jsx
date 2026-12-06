@@ -4,22 +4,29 @@ import { useState } from "react";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
 
-// Prefill the parcel size from the product measurements saved on the order.
+export const delhiveryTrackingUrl = (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`;
+
+// Prefill the parcel from the product measurements saved on the order. Several units are
+// estimated as stacked boxes (longest length, widest width, heights added); check before booking.
 function defaultParcel(order) {
   const items = order.items || [];
   const weight = Number(order.estimatedWeight) ||
     items.reduce((sum, item) => sum + (Number(item.weight) || 0) * (item.qty || 1), 0);
-  const single = items.length === 1 && items[0].qty === 1 ? items[0] : null;
+  const dims = items.reduce(
+    (acc, item) => ({
+      l: Math.max(acc.l, Number(item.packageLength) || 0),
+      w: Math.max(acc.w, Number(item.packageWidth) || 0),
+      h: acc.h + (Number(item.packageHeight) || 0) * (item.qty || 1),
+    }),
+    { l: 0, w: 0, h: 0 }
+  );
+  const str = (n) => (n > 0 ? String(Math.ceil(n)) : "");
   return {
     actualPackedWeight: weight > 0 ? String(Math.round(weight)) : "",
-    actualLength: single?.packageLength ? String(single.packageLength) : "",
-    actualWidth: single?.packageWidth ? String(single.packageWidth) : "",
-    actualHeight: single?.packageHeight ? String(single.packageHeight) : "",
+    actualLength: str(dims.l),
+    actualWidth: str(dims.w),
+    actualHeight: str(dims.h),
   };
-}
-
-function acceptedMode(order) {
-  return order.fulfillmentSnapshot?.serviceMode || order.pricingSnapshot?.serviceMode || order.serviceMode || "";
 }
 
 function errorMessage(err, fallback) {
@@ -39,9 +46,9 @@ export default function ShipmentPanel({ order, onOrderUpdated }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [pickupDate, setPickupDate] = useState(todayIso);
+  const [serviceMode, setServiceMode] = useState("Surface");
 
   const shipment = order.shipment || {};
-  const mode = acceptedMode(order);
   const blockedReason =
     order.status === "cancelled" ? "Order is cancelled." :
     order.paymentMode === "online" && order.paymentStatus !== "paid" ? "Online payment is not confirmed yet." :
@@ -68,6 +75,7 @@ export default function ShipmentPanel({ order, onOrderUpdated }) {
       actualLength: Number(parcel.actualLength),
       actualWidth: Number(parcel.actualWidth),
       actualHeight: Number(parcel.actualHeight),
+      serviceMode,
     });
     toast.success(res.data?.message || "Shipment booked");
     if (res.data?.order) onOrderUpdated(res.data.order);
@@ -133,7 +141,13 @@ export default function ShipmentPanel({ order, onOrderUpdated }) {
           </div>
           <div style={styles.row}>
             <span style={{ color: "#888" }}>Mode</span>
-            <span style={{ fontWeight: 700 }}>{shipment.shippingMode || mode || "—"}</span>
+            <span style={{ fontWeight: 700 }}>{shipment.shippingMode || "—"}</span>
+          </div>
+          <div style={styles.row}>
+            <span style={{ color: "#888" }}>Customer tracking</span>
+            <a href={delhiveryTrackingUrl(shipment.awb)} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: "#2563eb" }}>
+              Open on Delhivery ↗
+            </a>
           </div>
           {shipment.status !== "Cancelled" && (
             <div style={styles.actions}>
@@ -155,8 +169,27 @@ export default function ShipmentPanel({ order, onOrderUpdated }) {
       ) : (
         <>
           <p style={styles.hint}>
-            Customer chose <strong>{mode || "—"}</strong>. Check the packed parcel, then book.
+            Check the packed parcel, pick the mode, then book. The AWB and tracking link go to the
+            customer&apos;s orders page automatically.
           </p>
+          <div role="radiogroup" aria-label="Delhivery mode" style={styles.modes}>
+            {[
+              ["Surface", "Cheaper, slower"],
+              ["Express", "Faster, costs more"],
+            ].map(([value, note]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={serviceMode === value}
+                onClick={() => setServiceMode(value)}
+                style={{ ...styles.mode, ...(serviceMode === value ? styles.modeOn : {}) }}
+              >
+                <span style={{ fontWeight: 800 }}>{value}</span>
+                <span style={{ fontSize: "11px", color: "#777" }}>{note}</span>
+              </button>
+            ))}
+          </div>
           <div style={styles.grid}>
             {field("actualPackedWeight", "Weight", "g")}
             {field("actualLength", "Length", "cm")}
@@ -169,7 +202,7 @@ export default function ShipmentPanel({ order, onOrderUpdated }) {
             disabled={!!busy || !parcelComplete}
             onClick={book}
           >
-            {busy === "book" ? "Booking…" : "Book Delhivery shipment →"}
+            {busy === "book" ? "Booking…" : `Create Delhivery order (${serviceMode}) →`}
           </button>
         </>
       )}
@@ -193,5 +226,8 @@ const styles = {
   primary: { background: "#FFE135", borderColor: "#FFE135", color: "#111" },
   danger: { color: "#dc2626", borderColor: "#fecaca" },
   hint: { fontSize: "13px", color: "#555", margin: "0 0 4px" },
+  modes: { display: "flex", gap: "8px", margin: "10px 0 0", flexWrap: "wrap" },
+  mode: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "2px", padding: "8px 14px", borderRadius: "8px", border: "1px solid #ddd", background: "white", fontSize: "13px", cursor: "pointer", minWidth: "140px" },
+  modeOn: { border: "2px solid #111", background: "#FFFBEA" },
   error: { marginTop: "10px", fontSize: "13px", color: "#dc2626", fontWeight: 600 },
 };
