@@ -8,6 +8,7 @@ import { CartContext } from "../../context/CartContext";
 import Navbar from "../../components/Navbar";
 import toast from "react-hot-toast";
 import { Heart } from "lucide-react";
+import { productPath } from "../../utils/seo";
 
 const styles = {
   header: {
@@ -243,7 +244,7 @@ export default function Wishlist() {
                   >
                     <div
                       style={{ position: "relative", cursor: "pointer" }}
-                      onClick={() => router.push(`/product/${item._id}`)}
+                      onClick={() => router.push(productPath(item))}
                     >
                       <img src={thumb} alt={item.name} style={styles.img} />
                       <button
@@ -262,7 +263,7 @@ export default function Wishlist() {
                       <p style={styles.cat}>{item.category}</p>
                       <h4
                         style={styles.name}
-                        onClick={() => router.push(`/product/${item._id}`)}
+                        onClick={() => router.push(productPath(item))}
                       >
                         {item.name}
                       </h4>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Cable, Cctv, Router, Tv, Waypoints, Wrench } from "lucide-react";
 import Reveal from "./Reveal";
+import { categoryHref } from "../utils/seo";
 
 const CATEGORIES = [
   { name: "GPON / ONT", label: "GPON & XPON ONT", icon: Waypoints, desc: "FTTH fiber routers", tint: "#5EEAD4" },
@@ -20,7 +21,7 @@ export default function CategoryGrid() {
       {CATEGORIES.map((cat, i) => (
         <Reveal as="li" key={cat.name} delay={i * 70} from="zoom">
           <Link
-            href={`/store?category=${encodeURIComponent(cat.name)}`}
+            href={categoryHref(cat.name)}
             className="rk-cat"
             style={{ "--tint": cat.tint }}
           >

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CartContext } from "../context/CartContext";
 import { WishlistContext } from "../context/WishlistContext";
 import { Heart, Package } from "lucide-react";
+import { productPath } from "../utils/seo";
 
 function ProductCarousel({ title, products }) {
   const scrollRef = useRef(null);
@@ -57,7 +58,7 @@ function ProductCarousel({ title, products }) {
               <div
                 key={p._id}
                 style={{ ...styles.card, cursor: "pointer" }}
-                onClick={() => router.push(`/product/${p._id}`)}
+                onClick={() => router.push(productPath(p))}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = "translateY(-5px)";
                   e.currentTarget.style.boxShadow =
@@ -72,7 +73,7 @@ function ProductCarousel({ title, products }) {
                 {/* IMAGE */}
                 <div style={styles.imgWrap}>
                   <Link
-                    href={`/product/${p._id}`}
+                    href={productPath(p)}
                     tabIndex={-1}
                     aria-label={p.name}
                     style={{ display: "block", textDecoration: "none" }}
@@ -109,7 +110,7 @@ function ProductCarousel({ title, products }) {
                   <p style={styles.cat}>{p.category}</p>
                   <h4 style={styles.name}>
                     <Link
-                      href={`/product/${p._id}`}
+                      href={productPath(p)}
                       style={{ textDecoration: "none", color: "inherit" }}
                       onClick={(e) => e.stopPropagation()}
                     >

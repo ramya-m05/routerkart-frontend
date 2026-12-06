@@ -12,6 +12,7 @@ import { useIsMobile } from "../../../hooks/useIsMobile";
 import ProductFaq from "../../../components/ProductFaq";
 import ProductDescription from "../../../components/ProductDescription";
 import { Frown, MessageCircle, Package, TriangleAlert } from "lucide-react";
+import { categoryHrefForProduct, productIdFromParam, productPath } from "../../../utils/seo";
 
 const getDeliveryDate = (days = 5) => {
   const d = new Date();
@@ -290,7 +291,7 @@ function Lightbox({ images, startIdx, onClose }) {
       >
         <img
           src={images[idx]}
-          alt={`Photo ${idx + 1}`}
+          alt={`${product?.name || "Product"} – photo ${idx + 1}`}
           draggable={false}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -434,7 +435,7 @@ export default function ProductDetails({
   initialAllProducts = [],
 }) {
   const params = useParams();
-  const id = params?.id;
+  const id = productIdFromParam(params?.id);
   const router = useRouter();
   const isMobile = useIsMobile();
 
@@ -910,7 +911,7 @@ export default function ProductDetails({
           </Link>
           <span style={{ color: "#ccc" }}>/</span>
           <Link
-            href={`/store?category=${product.category}`}
+            href={categoryHrefForProduct(product)}
             style={{
               color: "#FEE12B",
               textDecoration: "none",
@@ -2324,7 +2325,7 @@ export default function ProductDetails({
                 </h2>
               </div>
               <Link
-                href={`/store?category=${product.category}`}
+                href={categoryHrefForProduct(product)}
                 style={{
                   fontSize: "13px",
                   fontWeight: "700",
@@ -2351,7 +2352,7 @@ export default function ProductDetails({
                 return (
                   <div
                     key={p._id}
-                    onClick={() => router.push(`/product/${p._id}`)}
+                    onClick={() => router.push(productPath(p))}
                     style={{
                       background: "#F9F9F7",
                       borderRadius: "10px",

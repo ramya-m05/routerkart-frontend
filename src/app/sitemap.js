@@ -1,103 +1,52 @@
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://routerhub-backend.onrender.com/api";
+import { CATEGORY_PAGES, SITE_URL, categoryPath, fetchAllProducts, productPath } from "../utils/seo";
+
+export const revalidate = 3600;
+
+const STATIC_ROUTES = [
+  ["", "daily", 1.0],
+  ["/store", "daily", 0.9],
+  ["/faq", "monthly", 0.6],
+  ["/about", "monthly", 0.6],
+  ["/contact", "monthly", 0.6],
+  ["/support", "monthly", 0.5],
+  ["/return-policy", "yearly", 0.4],
+  ["/refund", "yearly", 0.4],
+  ["/cancellation", "yearly", 0.4],
+  ["/terms", "yearly", 0.3],
+  ["/privacy-policy", "yearly", 0.3],
+];
+
+const toDate = (value) => {
+  const d = value ? new Date(value) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
+};
 
 export default async function sitemap() {
-  const baseUrl = "https://routerkart.in";
+  const products = (await fetchAllProducts({ revalidate: 3600 })).filter((p) => p && typeof p._id === "string");
 
-  // Core static pages (lastModified omitted because static content has no verifiable database timestamp)
-  const staticRoutes = [
-    {
-      url: baseUrl,
+  const staticEntries = STATIC_ROUTES.map(([path, changeFrequency, priority]) => ({
+    url: `${SITE_URL}${path}`,
+    changeFrequency,
+    priority,
+  }));
+
+  // Only categories that have products: empty ones are noindex.
+  const categoryEntries = CATEGORY_PAGES.map((c) => ({ c, items: products.filter(c.match) }))
+    .filter(({ items }) => items.length)
+    .map(({ c, items }) => ({
+      url: `${SITE_URL}${categoryPath(c.slug)}`,
+      lastModified: items.map((p) => toDate(p.updatedAt)).filter(Boolean).sort((a, b) => b - a)[0],
       changeFrequency: "daily",
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/store`,
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/about`,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-    {
-      url: `${baseUrl}/contact`,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-    {
-      url: `${baseUrl}/support`,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-    {
-      url: `${baseUrl}/terms`,
-      changeFrequency: "yearly",
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/privacy-policy`,
-      changeFrequency: "yearly",
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/return-policy`,
-      changeFrequency: "yearly",
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/cancellation`,
-      changeFrequency: "yearly",
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/refund`,
-      changeFrequency: "yearly",
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/faq`,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-  ];
+      priority: 0.85,
+    }));
 
-  // Fetch product items from backend API
-  let productRoutes = [];
-  try {
-    const endpoint = API_BASE.endsWith("/api")
-      ? `${API_BASE}/products`
-      : `${API_BASE.replace(/\/$/, "")}/api/products`;
+  const productEntries = products.map((p) => ({
+    url: `${SITE_URL}${productPath(p)}`,
+    lastModified: toDate(p.updatedAt) || toDate(p.createdAt),
+    changeFrequency: "weekly",
+    priority: p.stock > 0 ? 0.8 : 0.5,
+    images: (Array.isArray(p.images) ? p.images : []).filter((u) => /^https?:\/\//.test(u)).slice(0, 5),
+  }));
 
-    const res = await fetch(endpoint, {
-      next: { revalidate: 3600 },
-    });
-
-    if (res.ok) {
-      const products = await res.json();
-      if (Array.isArray(products)) {
-        productRoutes = products
-          .filter((p) => p && p._id && typeof p._id === "string")
-          .map((p) => {
-            const entry = {
-              url: `${baseUrl}/product/${p._id}`,
-              changeFrequency: "weekly",
-              priority: 0.8,
-            };
-            if (p.updatedAt) {
-              entry.lastModified = new Date(p.updatedAt);
-            } else if (p.createdAt) {
-              entry.lastModified = new Date(p.createdAt);
-            }
-            return entry;
-          });
-      }
-    }
-  } catch (err) {
-    console.error("Failed to fetch products for sitemap:", err);
-  }
-
-  return [...staticRoutes, ...productRoutes];
+  return [...staticEntries, ...categoryEntries, ...productEntries];
 }

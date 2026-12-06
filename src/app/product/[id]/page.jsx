@@ -1,8 +1,18 @@
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import ProductClient from "./ProductClient";
 import { fetchProductResult } from "./fetchProduct";
+import {
+  absoluteUrl,
+  categoryPageForProduct,
+  categoryPath,
+  formatInr,
+  productIdFromParam,
+  productMetaDescription,
+  productPath,
+  stripText,
+} from "../../../utils/seo";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -54,7 +64,7 @@ function getProductCondition(product) {
 
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
-  const id = resolvedParams?.id;
+  const id = productIdFromParam(resolvedParams?.id);
   const result = await getProduct(id);
 
   if (result.status === "error") {
@@ -81,17 +91,9 @@ export async function generateMetadata({ params }) {
 
   const product = result.product;
 
-  const condition = getProductCondition(product);
-
-  const cleanDesc = product.description
-    ? product.description
-        .replace(/<[^>]*>?/gm, "")
-        .replace(/[\r\n]+/gm, " ")
-        .slice(0, 155)
-        .trim()
-    : condition === "refurbished"
-    ? `Buy refurbished ${product.name} at RouterKart. Quality refurbished networking equipment with pan-India delivery.`
-    : `Buy ${product.name} at RouterKart. Networking hardware and accessories with pan-India delivery.`;
+  const cleanDesc = productMetaDescription(product);
+  const path = productPath(product);
+  const price = formatInr(product.price);
 
   const primaryImage =
     (Array.isArray(product.images) && product.images[0]) ||
@@ -99,15 +101,15 @@ export async function generateMetadata({ params }) {
     "/ROUTERKART_logo2.png";
 
   return {
-    title: `${product.name} | Buy Online`,
+    title: `${stripText(product.name)}${price ? ` – ${price}` : ""}`,
     description: cleanDesc,
     alternates: {
-      canonical: `/product/${product._id}`,
+      canonical: path,
     },
     openGraph: {
-      title: `${product.name} | RouterKart`,
+      title: `${stripText(product.name)} | RouterKart`,
       description: cleanDesc,
-      url: `https://routerkart.in/product/${product._id}`,
+      url: absoluteUrl(path),
       siteName: "RouterKart",
       images: [
         {
@@ -126,9 +128,10 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function ProductPage({ params }) {
+export default async function ProductPage({ params, searchParams }) {
   const resolvedParams = await params;
-  const id = resolvedParams?.id;
+  const rawParam = decodeURIComponent(String(resolvedParams?.id || ""));
+  const id = productIdFromParam(rawParam);
   const [result, allProducts] = await Promise.all([
     getProduct(id),
     getProducts(),
@@ -147,6 +150,15 @@ export default async function ProductPage({ params }) {
   }
 
   const product = result.product;
+
+  // Old /product/<id> links (and renamed products) move permanently to the keyword URL.
+  const path = productPath(product);
+  if (`/product/${rawParam}` !== path) {
+    const query = new URLSearchParams((await searchParams) || {}).toString();
+    permanentRedirect(query ? `${path}?${query}` : path);
+  }
+  const productUrl = absoluteUrl(path);
+  const categoryPage = categoryPageForProduct(product);
 
   const condition = getProductCondition(product);
   let itemCondition;
@@ -183,6 +195,29 @@ export default async function ProductPage({ params }) {
     };
   }
 
+  // Ratings only from real customer reviews stored on the product.
+  const ratedReviews = (Array.isArray(product.reviews) ? product.reviews : []).filter(
+    (r) => Number(r?.rating) >= 1 && Number(r?.rating) <= 5
+  );
+  const aggregateRating = ratedReviews.length
+    ? {
+        "@type": "AggregateRating",
+        ratingValue: Number(
+          (ratedReviews.reduce((sum, r) => sum + Number(r.rating), 0) / ratedReviews.length).toFixed(1)
+        ),
+        reviewCount: ratedReviews.length,
+        bestRating: 5,
+        worstRating: 1,
+      }
+    : null;
+  const reviewsJsonLd = ratedReviews.slice(0, 10).map((r) => ({
+    "@type": "Review",
+    reviewRating: { "@type": "Rating", ratingValue: Number(r.rating), bestRating: 5 },
+    author: { "@type": "Person", name: String(r.name || "Customer").split(" ")[0] },
+    ...(r.createdAt ? { datePublished: String(r.createdAt).slice(0, 10) } : {}),
+    ...(r.comment ? { reviewBody: stripText(r.comment).slice(0, 500) } : {}),
+  }));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -200,9 +235,10 @@ export default async function ProductPage({ params }) {
       name: product.brand || "RouterKart",
     },
     ...(product.category ? { category: product.category } : {}),
+    ...(aggregateRating ? { aggregateRating, review: reviewsJsonLd } : {}),
     offers: {
       "@type": "Offer",
-      url: `https://routerkart.in/product/${product._id}`,
+      url: productUrl,
       priceCurrency: "INR",
       price: product.price,
       ...(product.priceValidUntil ? { priceValidUntil: product.priceValidUntil } : {}),
@@ -235,22 +271,20 @@ export default async function ProductPage({ params }) {
     },
   ];
 
-  if (product.category) {
+  if (categoryPage) {
     breadcrumbElements.push({
       "@type": "ListItem",
       position: 3,
-      name: product.category,
-      item: `https://routerkart.in/store?category=${encodeURIComponent(
-        product.category
-      )}`,
+      name: categoryPage.name,
+      item: absoluteUrl(categoryPath(categoryPage.slug)),
     });
   }
 
   breadcrumbElements.push({
     "@type": "ListItem",
     position: breadcrumbElements.length + 1,
-    name: product.name,
-    item: `https://routerkart.in/product/${product._id}`,
+    name: stripText(product.name),
+    item: productUrl,
   });
 
   const breadcrumbJsonLd = {

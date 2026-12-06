@@ -33,4 +33,4 @@ export const WHATSAPP_NUMBER = "918073919667";
 export const whatsappLink = (text) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 
-export const GPON_CATEGORY_HREF = `/store?category=${encodeURIComponent("GPON / ONT")}`;
+export const GPON_CATEGORY_HREF = "/category/gpon-xpon-ont";

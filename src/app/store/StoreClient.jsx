@@ -10,6 +10,7 @@ import { WishlistContext } from "../../context/WishlistContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import { Heart, SearchX } from "lucide-react";
+import { productPath } from "../../utils/seo";
 
 const CATEGORIES = [
   "All",
@@ -301,7 +302,7 @@ export default function StoreClient({ initialProducts = [] }) {
               return (
                 <div
                   key={p._id}
-                  onClick={() => router.push(`/product/${p._id}`)}
+                  onClick={() => router.push(productPath(p))}
                   style={{
                     background: "white",
                     borderRadius: "10px",
@@ -332,7 +333,7 @@ export default function StoreClient({ initialProducts = [] }) {
                     }}
                   >
                     <Link
-                      href={`/product/${p._id}`}
+                      href={productPath(p)}
                       tabIndex={-1}
                       aria-label={p.name}
                       style={{ display: "block", textDecoration: "none" }}
@@ -436,7 +437,7 @@ export default function StoreClient({ initialProducts = [] }) {
                       }}
                     >
                       <Link
-                        href={`/product/${p._id}`}
+                        href={productPath(p)}
                         style={{ textDecoration: "none", color: "inherit" }}
                         onClick={(e) => e.stopPropagation()}
                       >

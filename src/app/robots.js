@@ -9,6 +9,8 @@ export default function robots() {
           "/",
           "/store",
           "/product/",
+          "/category/",
+          "/llms.txt",
           "/about",
           "/contact",
           "/support",

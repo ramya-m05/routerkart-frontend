@@ -10,14 +10,14 @@ export const metadata = {
     template: "%s | RouterKart",
   },
   description:
-    "India's trusted source for refurbished networking gear — GPON routers, fiber tools, security systems and accessories.",
+    "Refurbished GPON & XPON ONT routers, Wi-Fi routers, fiber tools and networking gear, tested and shipped across India. COD on eligible orders, bulk pricing for ISPs.",
   alternates: {
     canonical: "./",
   },
   openGraph: {
     title: "RouterKart | Buy Refurbished Routers & Networking Equipment Online",
     description:
-      "India's trusted source for refurbished networking gear — GPON routers, fiber tools, security systems and accessories.",
+      "Refurbished GPON & XPON ONT routers, Wi-Fi routers, fiber tools and networking gear, tested and shipped across India. COD on eligible orders, bulk pricing for ISPs.",
     url: "https://routerkart.in",
     siteName: "RouterKart",
     images: [
@@ -35,7 +35,7 @@ export const metadata = {
     card: "summary_large_image",
     title: "RouterKart | Buy Refurbished Routers & Networking Equipment Online",
     description:
-      "India's trusted source for refurbished networking gear — GPON routers, fiber tools, security systems and accessories.",
+      "Refurbished GPON & XPON ONT routers, Wi-Fi routers, fiber tools and networking gear, tested and shipped across India. COD on eligible orders, bulk pricing for ISPs.",
     images: ["/ROUTERKART_logo2.png"],
   },
   icons: {
@@ -47,21 +47,61 @@ export const metadata = {
 export default function RootLayout({ children }) {
   const organizationJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Organization",
+    "@type": "OnlineStore",
+    "@id": "https://routerkart.in/#organization",
     name: "RouterKart",
     url: "https://routerkart.in",
     logo: "https://routerkart.in/ROUTERKART_logo2.png",
     description:
-      "India's trusted source for refurbished networking gear — GPON routers, fiber tools, security systems and accessories.",
+      "Refurbished GPON & XPON ONT routers, Wi-Fi routers, fiber tools and networking gear, tested and shipped across India. COD on eligible orders, bulk pricing for ISPs.",
     email: "admin@routerkart.in",
+    telephone: "+91-80739-19667",
+    areaServed: { "@type": "Country", name: "India" },
+    currenciesAccepted: "INR",
+    paymentAccepted: "UPI, Credit Card, Debit Card, Net Banking, Cash on Delivery",
+    knowsAbout: [
+      "GPON ONT",
+      "XPON ONT",
+      "EPON ONU",
+      "FTTH fiber broadband",
+      "Wi-Fi routers",
+      "Fiber optic tools",
+      "Refurbished networking equipment",
+    ],
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      telephone: "+91-80739-19667",
+      email: "admin@routerkart.in",
+      areaServed: "IN",
+      availableLanguage: "en",
+    },
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "IN",
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 7,
+      merchantReturnLink: "https://routerkart.in/return-policy",
+    },
     sameAs: [],
   };
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": "https://routerkart.in/#website",
     name: "RouterKart",
     url: "https://routerkart.in",
+    inLanguage: "en-IN",
+    publisher: { "@id": "https://routerkart.in/#organization" },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://routerkart.in/store?search={search_term_string}",
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 
   const safeOrgJsonLd = JSON.stringify(organizationJsonLd).replace(

@@ -92,9 +92,12 @@ export default function Footer() {
               </p>
               {[
                 { label: "All Products", to: "/store" },
-                { label: "Routers", to: "/store?category=Router" },
-                { label: "Fiber Cables", to: "/store?category=Fiber+Cable" },
-                { label: "Security", to: "/store?category=Security" },
+                { label: "GPON & XPON ONTs", to: "/category/gpon-xpon-ont" },
+                { label: "Wi-Fi Routers", to: "/category/wifi-routers" },
+                { label: "Fiber Cables", to: "/category/fiber-cables" },
+                { label: "Fiber Tools", to: "/category/fiber-tools" },
+                { label: "CCTV & Security", to: "/category/cctv-security" },
+                { label: "Streaming Devices", to: "/category/streaming-devices" },
               ].map((l) => (
                 <Link
                   key={l.label}
