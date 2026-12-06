@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
 import LeadOrigin from "../../../components/LeadOrigin";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
+import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
 const STATUS_CONFIG = {
   pending:          { color: "#cc8800", bg: "#FFFCEB", label: "Pending" },
@@ -125,7 +126,7 @@ export default function AdminOrders() {
       const userName = o.user?.name || o.userId?.name || "";
       const matchSearch =
         search === "" ||
-        o._id?.toLowerCase().includes(search.toLowerCase()) ||
+        orderMatchesSearch(o, search) ||
         userName.toLowerCase().includes(search.toLowerCase());
 
       const matchStatus = filterStatus === "all" || o.status === filterStatus;
@@ -135,7 +136,6 @@ export default function AdminOrders() {
     });
   }, [orders, search, filterStatus, filterPayment]);
 
-  const shortId = (id) => id?.slice(-8).toUpperCase() || "—";
   const formatDate = (d) =>
     d
       ? new Date(d).toLocaleDateString("en-IN", {
@@ -187,7 +187,7 @@ export default function AdminOrders() {
           <div style={styles.searchBox}>
             <Search size={15} aria-hidden="true" color="#888" />
             <input
-              placeholder="Search by Order ID or Customer name..."
+              placeholder="Search by order no. (RK1001) or customer name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={styles.searchInput}
@@ -255,7 +255,7 @@ export default function AdminOrders() {
                   {/* ID + DATE */}
                   <div style={{ minWidth: "130px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                      <p style={styles.orderId}>#{shortId(order._id)}</p>
+                      <p style={styles.orderId}>{formatOrderNumber(order)}</p>
                       {newlySeenIds.has(String(order._id)) && (
                         <span
                           style={{
@@ -475,7 +475,7 @@ export default function AdminOrders() {
                         fontFamily: "monospace",
                       }}
                     >
-                      Order ID: {order._id}
+                      Internal ID: {order._id}
                     </p>
                   </div>
                 )}

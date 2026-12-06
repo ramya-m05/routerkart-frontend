@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import API from "../../services/api";
+import { formatOrderNumber } from "../../utils/orderNumber";
 
 export default function OrderHistory() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function OrderHistory() {
       ) : (
         orders.map((order) => (
           <div key={order._id} style={card}>
-            <h4>Order ID: {order._id}</h4>
+            <h4>Order {formatOrderNumber(order)}</h4>
             <p>Status: {order.status}</p>
 
             {order.items.map((item, i) => (

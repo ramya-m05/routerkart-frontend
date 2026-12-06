@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { Package } from "lucide-react";
+import { formatOrderNumber } from "../../utils/orderNumber";
 
 const STATUS_STYLE = {
   pending: { color: "#cc8800", bg: "#FFFCEB" },
@@ -147,7 +148,6 @@ export default function Orders() {
     fetchOrders();
   }, []);
 
-  const shortId = (id) => id?.slice(-8).toUpperCase() || "—";
   const formatDate = (d) =>
     d
       ? new Date(d).toLocaleDateString("en-IN", {
@@ -252,7 +252,7 @@ export default function Orders() {
                           marginBottom: "4px",
                         }}
                       >
-                        <p style={styles.orderId}>#{shortId(order._id)}</p>
+                        <p style={styles.orderId}>{formatOrderNumber(order)}</p>
                         <span
                           style={{
                             display: "inline-flex",
