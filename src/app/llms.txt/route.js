@@ -10,17 +10,26 @@ import {
   fetchAllProducts,
   formatInr,
   isRefurbished,
+  modelNumber,
+  packQuantity,
+  ponType,
   productPath,
   stripText,
+  unitPrice,
 } from "../../utils/seo";
 
 export const revalidate = 3600;
 
 function productLine(p) {
   const bits = [formatInr(p.price)];
+  if (unitPrice(p)) bits.push(`pack of ${packQuantity(p)}, ${formatInr(unitPrice(p))} per unit`);
   const off = discountPercent(p);
   if (off) bits.push(`${off}% off MRP ${formatInr(p.originalPrice)}`);
   if (p.brand) bits.push(`brand ${stripText(p.brand)}`);
+  if (modelNumber(p)) bits.push(`model ${modelNumber(p)}`);
+  if (ponType(p)) bits.push(`${ponType(p)} ONT`);
+  if (p.deliveryCharge === 0) bits.push("free delivery");
+  else if (Number(p.deliveryCharge) > 0) bits.push(`delivery ${formatInr(p.deliveryCharge)} per unit`);
   if (isRefurbished(p)) bits.push("refurbished");
   bits.push(p.stock > 0 ? "in stock" : "out of stock");
   return `- [${stripText(p.name)}](${SITE_URL}${productPath(p)}): ${bits.join(", ")}`;
@@ -35,7 +44,7 @@ export async function GET() {
     "",
     "## Key facts",
     `- Products are refurbished and tested; each product page states its condition.`,
-    `- Delivery: typically 3–7 working days across India via Delhivery; shipping is shown at checkout.`,
+    `- Delivery: typically 3–7 working days across India via Delhivery. Each product has its own delivery charge (some ship free), capped per order; the total is shown at checkout. Customers get an AWB number and a Delhivery tracking link in My Orders once the order ships.`,
     `- Payment: UPI, cards and net banking through Razorpay, and Cash on Delivery with an advance on eligible orders.`,
     `- Returns: 7-day return window on eligible products (${SITE_URL}/return-policy).`,
     `- Support and bulk quotes: WhatsApp ${WHATSAPP_DISPLAY}, email admin@routerkart.in.`,
@@ -51,6 +60,14 @@ export async function GET() {
       .sort((a, b) => (b.stock > 0) - (a.stock > 0))
       .map(productLine),
     "",
+    ...CATEGORY_PAGES.filter((c) => (c.guide.length || c.faqs.length) && products.some(c.match)).flatMap((c) => [
+      `## ${c.name} guide`,
+      `Shop: ${SITE_URL}${categoryPath(c.slug)}`,
+      "",
+      ...c.guide.map(([term, text]) => `- ${term}: ${text}`),
+      "",
+      ...c.faqs.flatMap((f) => [`### ${f.q}`, f.a, ""]),
+    ]),
     "## Frequently asked questions",
     ...HOME_FAQ.flatMap((f) => [`### ${f.q}`, f.a, ""]),
     "## Pages",

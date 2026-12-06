@@ -13,8 +13,10 @@ import {
   formatInr,
   getCategoryPage,
   jsonLdString,
+  packQuantity,
   productPath,
   stripText,
+  unitPrice,
 } from "../../../utils/seo";
 
 export const revalidate = 300;
@@ -171,6 +173,40 @@ export default async function CategoryPage({ params }) {
           </div>
         )}
 
+        {page.priceTable && inStock.length > 0 && (
+          <section className="rk-section">
+            <h2>{page.short} price list in India</h2>
+            <div className="rk-tablewrap">
+              <table className="rk-prices">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Per unit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...inStock]
+                    .sort((a, b) => (unitPrice(a) ?? Number(a.price)) - (unitPrice(b) ?? Number(b.price)))
+                    .map((p) => (
+                      <tr key={p._id}>
+                        <td>
+                          <Link href={productPath(p)}>{stripText(p.name)}</Link>
+                        </td>
+                        <td>
+                          {formatInr(p.price)}
+                          {packQuantity(p) > 1 && <span className="rk-pack"> for {packQuantity(p)}</span>}
+                        </td>
+                        <td>{formatInr(unitPrice(p) ?? p.price)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="rk-note">In-stock prices, updated automatically from the store.</p>
+          </section>
+        )}
+
         {page.guide.length > 0 && (
           <section className="rk-section">
             <h2>Which {page.short} is right for you?</h2>
@@ -246,6 +282,16 @@ const css = `
 .rk-guide div { background: #fafafa; border: 1px solid #eee; border-radius: 14px; padding: 14px 16px; }
 .rk-guide dt { font-weight: 800; margin-bottom: 4px; }
 .rk-guide dd { margin: 0; color: #555; font-size: 14px; line-height: 1.6; }
+.rk-tablewrap { overflow-x: auto; border: 1px solid #eee; border-radius: 14px; }
+.rk-prices { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rk-prices th, .rk-prices td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+.rk-prices th { background: #fafafa; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #555; }
+.rk-prices tr:last-child td { border-bottom: 0; }
+.rk-prices td:nth-child(n+2) { white-space: nowrap; font-weight: 700; }
+.rk-prices a { color: #111; text-decoration: none; }
+.rk-prices a:hover { text-decoration: underline; }
+.rk-pack { color: #888; font-weight: 500; }
+.rk-note { color: #888; font-size: 12px; margin: 8px 0 0; }
 .rk-faq { border-bottom: 1px solid #eee; padding: 12px 0; }
 .rk-faq summary { cursor: pointer; font-weight: 700; }
 .rk-faq p { color: #555; line-height: 1.65; margin: 8px 0 0; }

@@ -67,12 +67,125 @@ export function isRefurbished(product) {
   return c === "refurbished" || (!c && /refurbish/i.test(product?.name || ""));
 }
 
+/** Units in a bulk listing such as "... 5 Pieces" or "(refurbished 5 piece)"; 1 for single units. */
+export function packQuantity(product) {
+  const m = String(product?.name || "").match(/\b(\d{1,3})\s*(?:pieces?|pcs|units?)\b/i);
+  const n = m ? Number(m[1]) : 1;
+  return n > 1 ? n : 1;
+}
+
+/** Price of one unit in a bulk pack (null for single units). */
+export function unitPrice(product) {
+  const n = packQuantity(product);
+  const price = Number(product?.price);
+  return n > 1 && price > 0 ? Math.round(price / n) : null;
+}
+
+/** "XPON" / "GPON" / "EPON" when the listing itself says so; null otherwise (never guessed). */
+export function ponType(product) {
+  const text = `${product?.name || ""} ${product?.sku || ""} ${product?.description || ""}`;
+  if (/\bxpon\b/i.test(text)) return "XPON";
+  if (/\bgpon\b/i.test(text)) return "GPON";
+  if (/\bepon\b/i.test(text)) return "EPON";
+  return null;
+}
+
+/** ONT model number from the SKU (other SKUs hold free text, so they are not used). */
+export function modelNumber(product) {
+  if (!ponType(product)) return null;
+  const sku = stripText(product?.sku);
+  if (!sku || /^[a-f0-9]{24}$/i.test(sku) || /^(x|g|e)pon$/i.test(sku) || !/\d/.test(sku)) return null;
+  return sku;
+}
+
+export const isTpLink = (p) => /tp-?link/i.test(`${p?.brand || ""} ${p?.name || ""}`);
+
+/**
+ * Short question-and-answer pairs for the product page and FAQ schema (answer engines quote
+ * these). Every answer comes from fields on the product record; nothing is assumed.
+ */
+export function productQuickAnswers(product) {
+  const name = stripText(product.name);
+  const out = [];
+  const price = formatInr(product.price);
+  const per = unitPrice(product);
+  const n = packQuantity(product);
+  const off = discountPercent(product);
+  if (price) {
+    let a = `${name} costs ${price} on RouterKart`;
+    if (off) a += ` (${off}% below the MRP of ${formatInr(product.originalPrice)})`;
+    a += ".";
+    if (per) a += ` It is a pack of ${n}, which works out to ${formatInr(per)} per unit.`;
+    out.push({ q: `What is the price of ${name}?`, a });
+  }
+
+  const model = modelNumber(product);
+  const pon = ponType(product);
+  if (pon === "XPON") {
+    out.push({
+      q: "Is this a GPON or an XPON ONT?",
+      a: `It is an XPON ONT${model ? ` (model ${model})` : ""}. XPON units work on both GPON and EPON fiber networks. Your ISP or LCO usually has to register the ONT's serial number before it goes online.`,
+    });
+  } else if (pon === "GPON") {
+    out.push({
+      q: "Is this a GPON or an XPON ONT?",
+      a: `It is a GPON ONT${model ? ` (model ${model})` : ""} for FTTH fiber connections on GPON networks. Your ISP or LCO usually has to register the ONT's serial number before it goes online.`,
+    });
+  }
+
+  if (isRefurbished(product)) {
+    out.push({ q: "Is it new or refurbished?", a: "It is a refurbished unit, tested before dispatch." });
+  } else if (String(product.condition || "").toLowerCase() === "new") {
+    out.push({ q: "Is it new or refurbished?", a: "It is a new unit." });
+  }
+
+  const charge = product.deliveryCharge;
+  const days = Number(product.deliveryDays);
+  const timing = days > 0 ? ` It usually arrives in about ${days} working day${days === 1 ? "" : "s"}.` : "";
+  if (charge === 0) {
+    out.push({ q: "How much is delivery?", a: `Delivery is free across India.${timing}` });
+  } else if (Number(charge) > 0) {
+    out.push({
+      q: "How much is delivery?",
+      a: `Delivery is ${formatInr(charge)} per unit, and the total delivery charge for your order is shown at checkout.${timing}`,
+    });
+  } else if (timing) {
+    out.push({ q: "How long does delivery take?", a: `${timing.trim()} Delivery charges are shown at checkout.` });
+  }
+
+  if (product.advancePayment) {
+    const adv = Number(product.advanceAmount);
+    out.push({
+      q: "Is Cash on Delivery available?",
+      a: adv > 0
+        ? `Yes. Pay ${formatInr(adv)} online as an advance and the rest in cash on delivery.`
+        : "Yes. Pay a small advance online (shown at checkout) and the rest in cash on delivery.",
+    });
+  }
+
+  if (product.returnEligible === true && Number(product.returnWindowDays) > 0) {
+    out.push({ q: "Can I return it?", a: `Yes, within ${product.returnWindowDays} days of delivery, subject to the return policy.` });
+  } else if (product.returnEligible === false) {
+    out.push({ q: "Can I return it?", a: "This product is not eligible for return. See the return policy for details." });
+  }
+
+  if (n > 1 || pon) {
+    out.push({
+      q: "Can I order in bulk?",
+      a: `Yes. ISPs, LCOs and installers can ask for a bulk quote on WhatsApp at ${WHATSAPP_DISPLAY} with the model, quantity and delivery pincode.`,
+    });
+  }
+  return out;
+}
+
 /** Search-snippet description built from facts on the product record (≤ 160 chars). */
 export function productMetaDescription(product) {
   const parts = [];
   const price = formatInr(product.price);
   const off = discountPercent(product);
+  const per = unitPrice(product);
   parts.push(`Buy ${stripText(product.name)}${price ? ` at ${price}` : ""}${off ? ` (${off}% off MRP)` : ""}.`);
+  if (per) parts.push(`${formatInr(per)} per unit, pack of ${packQuantity(product)}.`);
   if (isRefurbished(product)) parts.push("Tested refurbished unit.");
   parts.push("COD on eligible orders, delivery across India.");
   let text = parts.join(" ");
@@ -96,9 +209,10 @@ export const CATEGORY_PAGES = [
     name: "GPON & XPON ONT Routers",
     short: "GPON & XPON ONT",
     match: isPon,
-    title: "GPON & XPON ONT Routers – Refurbished FTTH ONTs Online India",
+    priceTable: true,
+    title: "GPON & XPON ONT Price in India – Refurbished, Bulk Packs",
     description:
-      "Buy refurbished GPON, XPON and EPON ONT routers for FTTH fiber connections. Nokia, ZTE, Dasan and more, bulk pricing for ISPs and installers, delivery across India.",
+      "Refurbished GPON and XPON ONT/ONU routers for FTTH: Nokia, ZTE, Dasan and more, with per-unit prices for bulk packs. For ISPs, LCOs and installers across India.",
     intro:
       "An ONT (optical network terminal) is the device that connects a fiber-to-the-home (FTTH) line to your router or devices. RouterKart lists refurbished GPON and XPON ONTs for home users, ISPs, LCOs and installers, with bulk quotes on request.",
     guide: [
@@ -118,6 +232,18 @@ export const CATEGORY_PAGES = [
       {
         q: "Do you sell ONTs in bulk?",
         a: "Yes. Several listings are sold in packs, and ISPs, resellers and installers can request a bulk quote with the model, quantity and delivery pincode.",
+      },
+      {
+        q: "What is the difference between an ONT and an ONU?",
+        a: "Both names describe the device at the customer end of a fiber (PON) line that turns the optical signal into Ethernet and Wi-Fi. ONT is the ITU-T (GPON) term and ONU the IEEE (EPON) term; sellers and ISPs often use them interchangeably.",
+      },
+      {
+        q: "Does the ONT need to be registered with my ISP?",
+        a: "Usually yes. Most ISPs and LCOs add the ONT's serial number (or MAC address or LOID) on their OLT before it connects. Share the details printed on the unit's label with your provider after installation.",
+      },
+      {
+        q: "Why are some ONTs sold in packs of 5 or 10?",
+        a: "Those listings are meant for ISPs, LCOs and installers who connect many homes. The product page shows the pack price and the price per unit. Ask on WhatsApp if you need a different quantity.",
       },
     ],
   },
@@ -144,6 +270,40 @@ export const CATEGORY_PAGES = [
       {
         q: "Which router should I pick for a 2 BHK home?",
         a: "A dual-band (AC) router usually covers a 2 BHK home comfortably. For many devices or gaming, a Wi-Fi 6 router gives more headroom.",
+      },
+    ],
+  },
+  {
+    // Brand page for "tp-link router" searches. Listed after wifi-routers so product
+    // breadcrumbs keep pointing at the Wi-Fi routers category.
+    slug: "tp-link-routers",
+    name: "TP-Link Routers",
+    short: "TP-Link Routers",
+    priceTable: true,
+    match: (p) => isTpLink(p) && !isPon(p),
+    title: "TP-Link Router Price in India – Refurbished Archer & Wi-Fi 6",
+    description:
+      "Refurbished TP-Link Wi-Fi routers at low prices: TL-WR850N, N300, Archer C20, C5, C6 and Wi-Fi 6 (AX). COD on eligible orders, delivery across India.",
+    intro:
+      "Refurbished TP-Link routers for homes and small offices, from single-band N300 models to dual-band Archer and Wi-Fi 6 routers. Each listing shows its condition, price and delivery details.",
+    guide: [
+      ["N300 (TL-WR850N and similar)", "Single-band 2.4 GHz Wi-Fi at up to 300 Mbps. Fine for browsing, online classes and HD streaming in a small home."],
+      ["Archer C20 (AC750)", "Dual-band: 300 Mbps on 2.4 GHz plus 433 Mbps on 5 GHz, so phones and TVs can use the faster, less crowded band."],
+      ["Archer C5 / C6 (AC1200)", "Dual-band AC1200 with Gigabit ports. A good match for fiber plans above 100 Mbps."],
+      ["Wi-Fi 6 (Archer AX)", "Handles many devices at once with lower lag. Suits busy homes, gaming and offices."],
+    ],
+    faqs: [
+      {
+        q: "Which TP-Link router should I buy for a fiber plan?",
+        a: "For plans above 100 Mbps, pick a model with Gigabit ports such as the Archer C6 or C5 (AC1200), or a Wi-Fi 6 router. Basic N300 models such as the TL-WR850N have 10/100 Mbps ports, which cap wired speed at 100 Mbps.",
+      },
+      {
+        q: "Will a TP-Link router work with my Jio, Airtel, BSNL or local fiber connection?",
+        a: "Yes, in most cases. Connect the router's WAN port to the LAN port of your ISP's ONT or modem and set it up as a router or access point. Ask on WhatsApp if you are unsure about your connection.",
+      },
+      {
+        q: "How do I set up a TP-Link router?",
+        a: "Connect it to your ONT or modem, join its Wi-Fi (the name and password are on the label) and open tplinkwifi.net or the address printed on the label in a browser, or use the TP-Link Tether app. Then enter your ISP's connection details if it needs them.",
       },
     ],
   },

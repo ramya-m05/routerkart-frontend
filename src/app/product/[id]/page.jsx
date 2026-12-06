@@ -8,11 +8,18 @@ import {
   categoryPageForProduct,
   categoryPath,
   formatInr,
+  getCategoryPage,
+  isTpLink,
+  jsonLdString,
+  ponType,
   productIdFromParam,
   productMetaDescription,
   productPath,
+  productQuickAnswers,
   stripText,
+  unitPrice,
 } from "../../../utils/seo";
+import Link from "next/link";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -101,7 +108,7 @@ export async function generateMetadata({ params }) {
     "/ROUTERKART_logo2.png";
 
   return {
-    title: `${stripText(product.name)}${price ? ` – ${price}` : ""}`,
+    title: `${stripText(product.name)}${price ? ` – ${price}` : ""}${unitPrice(product) ? ` (${formatInr(unitPrice(product))}/unit)` : ""}`,
     description: cleanDesc,
     alternates: {
       canonical: path,
@@ -252,8 +259,37 @@ export default async function ProductPage({ params, searchParams }) {
         name: "RouterKart",
       },
       ...(hasMerchantReturnPolicy ? { hasMerchantReturnPolicy } : {}),
+      // Per-unit delivery charge set in the admin panel (0 = free).
+      ...(Number.isFinite(Number(product.deliveryCharge)) && product.deliveryCharge !== null && product.deliveryCharge !== undefined
+        ? {
+            shippingDetails: {
+              "@type": "OfferShippingDetails",
+              shippingRate: { "@type": "MonetaryAmount", value: Number(product.deliveryCharge), currency: "INR" },
+              shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" },
+            },
+          }
+        : {}),
     },
   };
+
+  const quickAnswers = productQuickAnswers(product);
+  const faqJsonLd = quickAnswers.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: quickAnswers.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      }
+    : null;
+  // Internal links to the landing pages that target "gpon/xpon ont" and "tp-link router" searches.
+  const hubLinks = [
+    ponType(product) || categoryPage?.slug === "gpon-xpon-ont" ? getCategoryPage("gpon-xpon-ont") : null,
+    isTpLink(product) && !ponType(product) ? getCategoryPage("tp-link-routers") : null,
+    categoryPage,
+  ].filter((page, i, all) => page && all.findIndex((p) => p?.slug === page.slug) === i);
 
   // BreadcrumbList structured data reflecting category hierarchy
   const breadcrumbElements = [
@@ -312,10 +348,53 @@ export default async function ProductPage({ params, searchParams }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeBreadcrumbJsonLd }}
       />
+      {faqJsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(faqJsonLd) }} />
+      )}
       <ProductClient
         initialProduct={product}
         initialAllProducts={allProducts}
       />
+      {(quickAnswers.length > 0 || hubLinks.length > 0) && (
+        <section className="rk-qa" aria-labelledby="rk-qa-title">
+          <style>{qaCss}</style>
+          {quickAnswers.length > 0 && (
+            <>
+              <h2 id="rk-qa-title">Quick answers about {stripText(product.name)}</h2>
+              <dl>
+                {quickAnswers.map((f) => (
+                  <div key={f.q}>
+                    <dt>{f.q}</dt>
+                    <dd>{f.a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+          {hubLinks.length > 0 && (
+            <p className="rk-qa-links">
+              Compare more:{" "}
+              {hubLinks.map((page, i) => (
+                <span key={page.slug}>
+                  {i > 0 && " · "}
+                  <Link href={categoryPath(page.slug)}>{page.name}</Link>
+                </span>
+              ))}
+            </p>
+          )}
+        </section>
+      )}
     </>
   );
 }
+
+const qaCss = `
+.rk-qa { max-width: 1200px; margin: 8px auto 48px; padding: 0 20px; color: #111; font-family: 'DM Sans', sans-serif; }
+.rk-qa h2 { font-size: 20px; font-weight: 900; letter-spacing: -0.3px; margin: 0 0 12px; }
+.rk-qa dl { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin: 0; }
+.rk-qa dl div { background: #fafafa; border: 1px solid #eee; border-radius: 14px; padding: 14px 16px; }
+.rk-qa dt { font-weight: 800; margin-bottom: 4px; font-size: 14px; }
+.rk-qa dd { margin: 0; color: #555; font-size: 14px; line-height: 1.6; }
+.rk-qa-links { margin: 14px 0 0; font-size: 14px; color: #555; }
+.rk-qa-links a { color: #111; font-weight: 700; }
+`;
