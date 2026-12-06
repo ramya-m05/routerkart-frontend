@@ -2122,6 +2122,7 @@ export default function AdminDashboard() {
                         fontWeight: "600",
                         margin: "4px 0 0",
                       }}
+                      suppressHydrationWarning // date differs between server (UTC) and browser (IST) after midnight
                     >
                       Delivers by{" "}
                       {(() => {

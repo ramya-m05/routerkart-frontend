@@ -16,15 +16,19 @@ import { Frown, MessageCircle, Package, TriangleAlert } from "lucide-react";
 import { categoryHrefForProduct, productIdFromParam, productPath } from "../../../utils/seo";
 
 const getDeliveryDate = (days = 5) => {
-  const d = new Date();
+  // Count in India time (UTC+5:30) so the server render (UTC) and the shopper's browser
+  // agree on "today"; otherwise the date differs between midnight and 5:30 AM IST.
+  const ist = new Date(Date.now() + 330 * 60 * 1000);
+  const d = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()));
   let remaining = Math.max(1, Number(days) || 5);
   while (remaining > 0) {
-    d.setDate(d.getDate() + 1);
-    if (d.getDay() !== 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getUTCDay() !== 0) {
       remaining--;
     }
   }
   return d.toLocaleDateString("en-IN", {
+    timeZone: "UTC",
     weekday: "long",
     day: "numeric",
     month: "long",
