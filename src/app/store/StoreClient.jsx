@@ -373,15 +373,15 @@ export default function StoreClient({ initialProducts = [] }) {
                           position: "absolute",
                           bottom: "6px",
                           left: "6px",
-                          background: "#FEE12B",
-                          color: "#111",
+                          background: isOutOfStock(p) ? "#111" : "#FEE12B",
+                          color: isOutOfStock(p) ? "#fff" : "#111",
                           padding: "3px 7px",
                           borderRadius: "3px",
                           fontSize: "9px",
                           fontWeight: "800",
                         }}
                       >
-                        {p.stock} left
+                        {isOutOfStock(p) ? "Out of stock" : `${p.stock} left`}
                       </span>
                     )}
                     <button
