@@ -51,6 +51,8 @@ export default function AdminShippingSettings() {
   const [codFlatThreshold, setCodFlatThreshold] = useState(2000);
   const [codFlatRate, setCodFlatRate] = useState(40);
   const [codPercentageRate, setCodPercentageRate] = useState(0.02);
+  // ₹ cap on the summed product delivery charges per order; "" = no limit.
+  const [maxDeliveryChargePerOrder, setMaxDeliveryChargePerOrder] = useState("100");
 
   // Connectivity & Health
   const [connectivity, setConnectivity] = useState(null);
@@ -79,6 +81,9 @@ export default function AdminShippingSettings() {
     setCodFlatThreshold(s.codFlatThreshold || 2000);
     setCodFlatRate(s.codFlatRate || 40);
     setCodPercentageRate(s.codPercentageRate || 0.02);
+    setMaxDeliveryChargePerOrder(
+      s.maxDeliveryChargePerOrder === null ? "" : String(s.maxDeliveryChargePerOrder ?? 100)
+    );
     setConnectivity(conn || null);
   }, []);
 
@@ -147,6 +152,8 @@ export default function AdminShippingSettings() {
         codFlatThreshold: Number(codFlatThreshold),
         codFlatRate: Number(codFlatRate),
         codPercentageRate: Number(codPercentageRate),
+        maxDeliveryChargePerOrder:
+          String(maxDeliveryChargePerOrder).trim() === "" ? null : Number(maxDeliveryChargePerOrder),
       };
 
       const res = await API.put("/shipping/settings", payload);
@@ -413,19 +420,23 @@ export default function AdminShippingSettings() {
               </div>
 
               <div>
-                <label style={lbl}>RouterKart Margin (₹) *</label>
+                <label style={lbl}>Max Delivery Charge per Order (₹)</label>
                 <div style={{ position: "relative" }}>
                   <span style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", fontWeight: "800", color: "#666" }}>₹</span>
                   <input
                     type="number"
                     style={{ ...inp, paddingLeft: "30px" }}
-                    value={routerkartMargin}
-                    onChange={(e) => setRouterkartMargin(e.target.value)}
+                    value={maxDeliveryChargePerOrder}
+                    onChange={(e) => setMaxDeliveryChargePerOrder(e.target.value)}
                     min="0"
-                    required
+                    placeholder="No limit"
                   />
                 </div>
-                <span style={{ fontSize: "11px", color: "#888" }}>Client confirmed: Added exactly once (Delivery Charge = Delhivery Quote + ₹{routerkartMargin})</span>
+                <span style={{ fontSize: "11px", color: "#888" }}>
+                  Each product&apos;s delivery charge is added per unit, then capped at this amount for the whole
+                  order{maxDeliveryChargePerOrder !== "" ? ` (customers never pay more than ₹${maxDeliveryChargePerOrder})` : ""}.
+                  Leave blank for no limit.
+                </span>
               </div>
             </div>
 
@@ -440,7 +451,7 @@ export default function AdminShippingSettings() {
               }}
             >
               <h2 style={{ fontSize: "16px", fontWeight: "900", color: "#111", margin: "0 0 16px", borderBottom: "2px solid #FEE12B", paddingBottom: "8px" }}>
-                B. Packaging & Service Toggles
+                B. Packaging
               </h2>
 
               <div style={{ marginBottom: "20px" }}>
@@ -460,72 +471,6 @@ export default function AdminShippingSettings() {
                 </span>
               </div>
 
-              <div style={{ marginBottom: "20px" }}>
-                <label style={lbl}>Available Customer Delivery Modes</label>
-                <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", fontWeight: "600" }}>
-                    <input
-                      type="checkbox"
-                      checked={expressEnabled}
-                      onChange={(e) => setExpressEnabled(e.target.checked)}
-                      style={{ accentColor: "#FEE12B", width: "16px", height: "16px" }}
-                    />
-                    Express (Air)
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", fontWeight: "600" }}>
-                    <input
-                      type="checkbox"
-                      checked={surfaceEnabled}
-                      onChange={(e) => setSurfaceEnabled(e.target.checked)}
-                      style={{ accentColor: "#FEE12B", width: "16px", height: "16px" }}
-                    />
-                    Surface (Ground)
-                  </label>
-                </div>
-              </div>
-
-              {/* E. COD POLICY */}
-              <div style={{ background: "#FFFDF0", border: "1px solid #FEE12B", borderRadius: "10px", padding: "16px" }}>
-                <h3 style={{ fontSize: "13px", fontWeight: "800", color: "#111", margin: "0 0 8px" }}>
-                  E. Client-Confirmed COD Fee Structure
-                </h3>
-                <p style={{ fontSize: "12px", color: "#555", margin: "0 0 12px", lineHeight: 1.5 }}>
-                  Calculated on remaining COD balance after deducting product-wise Razorpay advance, but before adding COD fee:
-                </p>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "10px" }}>
-                  <div>
-                    <label style={{ fontSize: "10px", fontWeight: "800", color: "#666" }}>Threshold (₹)</label>
-                    <input
-                      type="number"
-                      style={{ ...inp, padding: "8px" }}
-                      value={codFlatThreshold}
-                      onChange={(e) => setCodFlatThreshold(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: "10px", fontWeight: "800", color: "#666" }}>Flat Fee (≤ Threshold)</label>
-                    <input
-                      type="number"
-                      style={{ ...inp, padding: "8px" }}
-                      value={codFlatRate}
-                      onChange={(e) => setCodFlatRate(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "10px", fontWeight: "800", color: "#666" }}>Rate above Threshold (% as decimal)</label>
-                  <input
-                    type="number"
-                    step="0.005"
-                    style={{ ...inp, padding: "8px" }}
-                    value={codPercentageRate}
-                    onChange={(e) => setCodPercentageRate(e.target.value)}
-                  />
-                  <span style={{ fontSize: "11px", color: "#777" }}>0.02 = 2% fee on remaining balance</span>
-                </div>
-              </div>
             </div>
           </div>
 
