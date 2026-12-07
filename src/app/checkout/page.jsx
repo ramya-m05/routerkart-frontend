@@ -48,6 +48,7 @@ import {
   restoreAttemptCartItems,
   saveCheckoutDraft,
   shouldInvalidateAttemptForCartChange,
+  freshStartDecision,
   shouldPromptAddressSave,
 } from "./checkoutHelpers";
 import { Banknote, CircleCheck, CreditCard, TriangleAlert } from "lucide-react";
@@ -978,6 +979,43 @@ export default function Checkout() {
         ...prev,
         reconciling: false,
         error: err?.response?.data?.message || err?.message || "Could not check attempt status.",
+      }));
+    }
+  };
+
+  // Drop an earlier attempt that never got paid so the shopper can pay for their current
+  // cart. My Orders is checked first; an attempt Razorpay reported as paid is never dropped.
+  const handleStartFresh = async () => {
+    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.reconciling) return;
+    setAttemptRestoreState((prev) => ({ ...prev, reconciling: true, error: "" }));
+    try {
+      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
+      const confirmedOrder = await reconcileCheckoutOrder(checkoutAPI, savedAttempt);
+      if (confirmedOrder) {
+        await completeConfirmedAttempt(authenticatedUserId, savedAttempt, confirmedOrder);
+        return;
+      }
+      const decision = freshStartDecision(savedAttempt);
+      if (!decision.allowed) {
+        setAttemptRestoreState((prev) => ({
+          ...prev,
+          reconciling: false,
+          error:
+            decision.reason === "payment-reported"
+              ? "Razorpay reported a payment for the earlier attempt. Please check My Orders, or message us on WhatsApp, before paying again."
+              : `A payment window was opened for the earlier attempt. If you paid, the order will appear in My Orders shortly. You can start fresh in about ${decision.waitMinutes} min.`,
+        }));
+        return;
+      }
+      clearCheckoutAttempt(authenticatedUserId, savedAttempt.key);
+      reflectAttempt(null);
+      setAttemptRestoreState((prev) => ({ ...prev, reconciling: false, error: "" }));
+      toast.success("Earlier attempt cleared. You can now pay for your current cart.");
+    } catch (err) {
+      setAttemptRestoreState((prev) => ({
+        ...prev,
+        reconciling: false,
+        error: err?.response?.data?.message || err?.message || "Could not check the earlier attempt.",
       }));
     }
   };
@@ -3042,7 +3080,7 @@ export default function Checkout() {
                     ? ` (${savedAttempt.orderReference})`
                     : ""}{" "}
                   is still open, and your current cart differs from that attempt.
-                  Payment is blocked until the cart matches the unresolved attempt.
+                  Restore those items to finish it, or start fresh with your current cart.
                 </p>
                 {attemptRestoreState.error && (
                   <p
@@ -3079,6 +3117,24 @@ export default function Checkout() {
                     {attemptRestoreState.restoring
                       ? "Restoring Items..."
                       : "Restore Original Attempt Items"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartFresh}
+                    disabled={attemptRestoreState.reconciling}
+                    style={{
+                      padding: "8px 12px",
+                      background: "#FEE12B",
+                      color: "#111",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: "800",
+                      cursor: attemptRestoreState.reconciling ? "not-allowed" : "pointer",
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}
+                  >
+                    {attemptRestoreState.reconciling ? "Checking..." : "Start fresh with my current cart"}
                   </button>
                   <button
                     type="button"

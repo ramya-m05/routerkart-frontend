@@ -44,6 +44,32 @@ export function isPrePaymentAttempt(attempt) {
   return !protectedStatuses.has(attempt.status);
 }
 
+// How long a payment window that never reported a payment keeps blocking a new checkout.
+// Razorpay's webhook confirms real payments on the server well within this time, so a
+// paid attempt shows up in My Orders before the shopper may start fresh.
+export const FRESH_START_WAIT_MS = 15 * 60 * 1000;
+
+/**
+ * May the shopper drop an earlier, unconfirmed checkout attempt and pay for their current
+ * cart? Call only after checking My Orders found no confirmed order for the attempt.
+ *  - never reached Razorpay (or pure COD): yes
+ *  - Razorpay opened but no payment reported: yes, once FRESH_START_WAIT_MS has passed
+ *  - Razorpay reported a payment: no (it must be reconciled, never paid twice)
+ */
+export function freshStartDecision(attempt, nowMs = Date.now()) {
+  if (!attempt) return { allowed: true };
+  if (attempt.razorpayPaymentId || attempt.verified) {
+    return { allowed: false, reason: "payment-reported" };
+  }
+  if (isPrePaymentAttempt(attempt)) return { allowed: true };
+  const since = Date.parse(attempt.updatedAt || attempt.createdAt || "") || nowMs;
+  const waitMs = since + FRESH_START_WAIT_MS - nowMs;
+  if (waitMs > 0) {
+    return { allowed: false, reason: "payment-window", waitMinutes: Math.ceil(waitMs / 60000) };
+  }
+  return { allowed: true };
+}
+
 export function attemptMatchesCart(attempt, cart = []) {
   if (!attempt?.snapshot?.items) return false;
   return cartItemsSignature(attempt.snapshot.items) === cartItemsSignature(cart);

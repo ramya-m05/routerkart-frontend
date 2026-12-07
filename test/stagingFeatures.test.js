@@ -13,6 +13,8 @@ import {
   buildQuoteFingerprintContext,
   cartItemsSignature,
   clearCheckoutDraft,
+  FRESH_START_WAIT_MS,
+  freshStartDecision,
   isDuplicateSavedAddress,
   isQuoteCurrentForCheckout,
   readCheckoutDraft,
@@ -368,4 +370,26 @@ test("cart delivery matches checkout: per unit, capped per order, live product d
   // Not in the live list: falls back to the copy saved in the cart; missing charge = free
   assert.equal(cartDeliveryCharge([{ _id: "z", qty: 1, deliveryCharge: 40 }], products, 100), 40);
   assert.equal(cartDeliveryCharge([{ _id: "y", qty: 1 }], [], 100), 0);
+});
+
+test("start fresh: an unpaid earlier attempt never blocks checkout for good", () => {
+  const t0 = Date.parse("2026-12-07T08:00:00Z");
+  const at = (ms) => new Date(t0 + ms).toISOString();
+  // Never reached Razorpay: free to start over at once
+  assert.deepEqual(freshStartDecision({ status: "ready", updatedAt: at(0) }, t0), { allowed: true });
+  assert.deepEqual(freshStartDecision({ status: "recovery-required", updatedAt: at(0) }, t0), { allowed: true });
+  // Razorpay window opened, no payment reported: wait, then allowed
+  const opened = { status: "razorpay-open", razorpayOrderId: "order_X", updatedAt: at(0) };
+  const early = freshStartDecision(opened, t0 + 5 * 60 * 1000);
+  assert.equal(early.allowed, false);
+  assert.equal(early.reason, "payment-window");
+  assert.equal(early.waitMinutes, 10);
+  assert.deepEqual(freshStartDecision(opened, t0 + FRESH_START_WAIT_MS), { allowed: true });
+  assert.deepEqual(freshStartDecision({ status: "creating-payment-order", updatedAt: at(0) }, t0 + FRESH_START_WAIT_MS + 1), { allowed: true });
+  // Razorpay reported a payment: never, however old
+  for (const paid of [{ razorpayOrderId: "order_X", razorpayPaymentId: "pay_X" }, { verified: true }]) {
+    const d = freshStartDecision({ status: "verifying", updatedAt: at(0), ...paid }, t0 + 30 * 24 * 3600 * 1000);
+    assert.equal(d.allowed, false);
+    assert.equal(d.reason, "payment-reported");
+  }
 });
