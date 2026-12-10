@@ -50,9 +50,7 @@ export default function AdminLogin() {
       router.push("/admin");
     } catch (err) {
       const msg = err.response?.data?.message;
-      if (msg === "User not found") toast.error("Admin not found");
-      else if (msg === "Incorrect password") toast.error("Wrong password");
-      else toast.error(msg || "Login failed");
+      toast.error(msg || "Login failed");
     } finally {
       setLoading(false);
     }

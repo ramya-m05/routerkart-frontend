@@ -114,10 +114,7 @@ export default function Login() {
       }
     } catch (err) {
       const msg = err.response?.data?.message;
-      if (msg === "User not found")
-        toast.error("No account found with this email/phone");
-      else if (msg === "Incorrect password") toast.error("Wrong password");
-      else toast.error(msg || "Login failed");
+      toast.error(msg || "Login failed");
     } finally {
       setLoading(false);
     }
