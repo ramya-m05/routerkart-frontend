@@ -279,13 +279,16 @@ export const CATEGORY_PAGES = [
     slug: "tp-link-routers",
     name: "TP-Link Routers",
     short: "TP-Link Routers",
+    // Shoppers search "refurbished tplink", "second hand tp link router" and "used tp link
+    // router" for the same thing: name all three in the heading, title and intro.
+    h1: "Refurbished & Second Hand TP-Link Routers",
     priceTable: true,
     match: (p) => isTpLink(p) && !isPon(p),
-    title: "TP-Link Router Price in India – Refurbished Archer & Wi-Fi 6",
+    title: "Refurbished & Second Hand TP-Link Routers – Price in India",
     description:
-      "Refurbished TP-Link Wi-Fi routers at low prices: TL-WR850N, N300, Archer C20, C5, C6 and Wi-Fi 6 (AX). COD on eligible orders, delivery across India.",
+      "Buy refurbished and second hand TP-Link routers: TL-WR850N, N300, Archer C20, C5, C6 and Wi-Fi 6 (AX). COD on eligible orders, delivery across India.",
     intro:
-      "Refurbished TP-Link routers for homes and small offices, from single-band N300 models to dual-band Archer and Wi-Fi 6 routers. Each listing shows its condition, price and delivery details.",
+      "Refurbished and second hand (used) TP-Link routers for homes and small offices, from single-band N300 models to dual-band Archer and Wi-Fi 6 routers. Each listing shows its condition, price and delivery details.",
     guide: [
       ["N300 (TL-WR850N and similar)", "Single-band 2.4 GHz Wi-Fi at up to 300 Mbps. Fine for browsing, online classes and HD streaming in a small home."],
       ["Archer C20 (AC750)", "Dual-band: 300 Mbps on 2.4 GHz plus 433 Mbps on 5 GHz, so phones and TVs can use the faster, less crowded band."],
@@ -293,6 +296,10 @@ export const CATEGORY_PAGES = [
       ["Wi-Fi 6 (Archer AX)", "Handles many devices at once with lower lag. Suits busy homes, gaming and offices."],
     ],
     faqs: [
+      {
+        q: "Is a refurbished TP-Link router the same as a second hand one?",
+        a: "Both are TP-Link routers that were used before. RouterKart sells them as refurbished, and each product page describes that unit's condition. Check it before you order, or ask on WhatsApp if you need more detail.",
+      },
       {
         q: "Which TP-Link router should I buy for a fiber plan?",
         a: "For plans above 100 Mbps, pick a model with Gigabit ports such as the Archer C6 or C5 (AC1200), or a Wi-Fi 6 router. Basic N300 models such as the TL-WR850N have 10/100 Mbps ports, which cap wired speed at 100 Mbps.",

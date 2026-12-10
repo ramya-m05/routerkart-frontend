@@ -126,7 +126,7 @@ export default async function CategoryPage({ params }) {
         </nav>
 
         <header className="rk-cathead">
-          <h1>{page.name}</h1>
+          <h1>{page.h1 || page.name}</h1>
           <p>{page.intro}</p>
           {prices.length > 0 && (
             <p className="rk-catmeta">

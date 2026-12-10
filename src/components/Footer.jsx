@@ -94,6 +94,7 @@ export default function Footer() {
                 { label: "All Products", to: "/store" },
                 { label: "GPON & XPON ONTs", to: "/category/gpon-xpon-ont" },
                 { label: "Wi-Fi Routers", to: "/category/wifi-routers" },
+                { label: "TP-Link Routers", to: "/category/tp-link-routers" },
                 { label: "Fiber Cables", to: "/category/fiber-cables" },
                 { label: "Fiber Tools", to: "/category/fiber-tools" },
                 { label: "CCTV & Security", to: "/category/cctv-security" },
