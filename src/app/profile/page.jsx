@@ -8,6 +8,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { Heart, MapPin, Package, Pencil, Settings, ShoppingCart, Trash2 } from "lucide-react";
+import { clearStorageKeepDevice } from "../../utils/auth";
 
 const OTP_STEP = {
   IDLE: "idle",
@@ -540,7 +541,7 @@ export default function Profile() {
 
   const handleLogout = () => {
     if (typeof window !== "undefined") {
-      localStorage.clear();
+      clearStorageKeepDevice();
     }
     router.push("/login");
   };

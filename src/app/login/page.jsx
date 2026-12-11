@@ -7,6 +7,8 @@ import API from "../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { Eye, EyeOff } from "lucide-react";
+import AdminCodeStep from "../../components/AdminCodeStep";
+import { getAdminDeviceToken } from "../../utils/auth";
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const isValidPhone = (v) => /^\d{10}$/.test(v.trim());
@@ -46,6 +48,8 @@ export default function Login() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [inputErr, setInputErr] = useState("");
+  // Set when an admin's password was right and an emailed code is needed
+  const [twoFactor, setTwoFactor] = useState(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -89,34 +93,44 @@ export default function Login() {
       const res = await API.post("/auth/login", {
         identifier: isPhone ? val : val.toLowerCase(),
         password: password.trim(),
+        deviceToken: getAdminDeviceToken(),
       });
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem("token", res.data.token);
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            name: res.data.name,
-            email: res.data.email,
-            phone: res.data.phone || "",
-            role: res.data.role,
-          })
-        );
-        localStorage.setItem("userName", res.data.name);
+      if (res.data.twoFactorRequired) {
+        setTwoFactor({ challenge: res.data.challenge, emailHint: res.data.emailHint });
+        return;
       }
-
-      toast.success("Login successful");
-
-      if (res.data.role === "admin") {
-        router.push("/admin");
-      } else {
-        router.push(returnTo || "/store");
-      }
+      completeLogin(res.data);
     } catch (err) {
       const msg = err.response?.data?.message;
       toast.error(msg || "Login failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Saves the session and leaves the login page. Called directly, or after the admin code step.
+  const completeLogin = (data) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("token", data.token);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          name: data.name,
+          email: data.email,
+          phone: data.phone || "",
+          role: data.role,
+        })
+      );
+      localStorage.setItem("userName", data.name);
+    }
+
+    toast.success("Login successful");
+
+    if (data.role === "admin") {
+      router.push("/admin");
+    } else {
+      router.push(returnTo || "/store");
     }
   };
 
@@ -297,6 +311,18 @@ export default function Login() {
             </div>
           )}
 
+          {twoFactor ? (
+            <div style={{ marginBottom: "22px" }}>
+              <AdminCodeStep
+                challenge={twoFactor.challenge}
+                emailHint={twoFactor.emailHint}
+                onDone={completeLogin}
+                onResend={handleLogin}
+                onCancel={() => setTwoFactor(null)}
+              />
+            </div>
+          ) : (
+          <>
           <h2
             style={{
               fontSize: "24px",
@@ -450,6 +476,8 @@ export default function Login() {
           >
             {loading ? "Signing in..." : "Sign In →"}
           </button>
+          </>
+          )}
 
           <div
             style={{

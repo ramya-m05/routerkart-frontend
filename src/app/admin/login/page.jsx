@@ -6,6 +6,8 @@ import Link from "next/link";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
 import { Eye, EyeOff } from "lucide-react";
+import AdminCodeStep from "../../../components/AdminCodeStep";
+import { getAdminDeviceToken } from "../../../utils/auth";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -13,9 +15,14 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Set when the password was right and the emailed code is needed
+  const [twoFactor, setTwoFactor] = useState(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("expired")) {
+      toast("Your admin session ended. Please sign in again.", { id: "admin-session-ended" });
+    }
     const token = localStorage.getItem("token");
     const user = JSON.parse(localStorage.getItem("user") || "null");
 
@@ -33,27 +40,42 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const res = await API.post("/auth/login", { email, password });
+      // The API reads "identifier" (email or phone); this page used to send "email",
+      // so it could never sign anyone in.
+      const res = await API.post("/auth/login", {
+        identifier: email.trim().toLowerCase(),
+        password,
+        deviceToken: getAdminDeviceToken(),
+      });
 
-      if (res.data.role !== "admin") {
-        toast.error("Access denied. Admin only.");
+      if (res.data.twoFactorRequired) {
+        setTwoFactor({ challenge: res.data.challenge, emailHint: res.data.emailHint });
         return;
       }
-
-      if (typeof window !== "undefined") {
-        localStorage.setItem("token", res.data.token);
-        localStorage.setItem("user", JSON.stringify(res.data));
-        localStorage.setItem("userName", res.data.name || "Admin");
-      }
-
-      toast.success("Welcome back, Admin");
-      router.push("/admin");
+      completeLogin(res.data);
     } catch (err) {
       const msg = err.response?.data?.message;
       toast.error(msg || "Login failed");
     } finally {
       setLoading(false);
     }
+  };
+
+  const completeLogin = (data) => {
+    if (data.role !== "admin") {
+      toast.error("Access denied. Admin only.");
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem("token", data.token);
+      const { token: _token, deviceToken: _device, ...user } = data;
+      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("userName", data.name || "Admin");
+    }
+
+    toast.success("Welcome back, Admin");
+    router.push("/admin");
   };
 
   return (
@@ -75,6 +97,17 @@ export default function AdminLogin() {
 
         <div style={styles.divider} />
 
+        {twoFactor ? (
+          <AdminCodeStep
+            dark
+            challenge={twoFactor.challenge}
+            emailHint={twoFactor.emailHint}
+            onDone={completeLogin}
+            onResend={handleLogin}
+            onCancel={() => setTwoFactor(null)}
+          />
+        ) : (
+        <>
         <h3 style={styles.title}>Sign in to Admin</h3>
         <p style={styles.subtitle}>Manage products, orders and analytics</p>
 
@@ -132,6 +165,8 @@ export default function AdminLogin() {
         >
           {loading ? "Signing in..." : "Admin Sign In"}
         </button>
+        </>
+        )}
 
         <p style={styles.backLink}>
           <Link

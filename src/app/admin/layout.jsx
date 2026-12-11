@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import API from "../../services/api";
-import { getToken, getUser } from "../../utils/auth";
+import { getToken, getUser, clearStorageKeepDevice } from "../../utils/auth";
 
 // Items marked `panel` open a section of the dashboard page (/admin?panel=...).
 const NAV = [
@@ -74,7 +74,7 @@ export default function AdminLayout({ children }) {
   };
 
   const logout = () => {
-    localStorage.clear();
+    clearStorageKeepDevice();
     router.push("/admin/login");
   };
 

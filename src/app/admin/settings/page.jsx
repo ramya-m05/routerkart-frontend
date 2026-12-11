@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../../services/api";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import RememberedDevices from "../../../components/RememberedDevices";
 
 const lbl = {
   display: "block",
@@ -655,6 +656,8 @@ export default function AdminShippingSettings() {
             </div>
           )}
         </div>
+
+        <RememberedDevices />
       </div>
     </div>
   );

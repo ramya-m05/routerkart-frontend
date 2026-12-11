@@ -8,6 +8,7 @@ import { WishlistContext } from "../context/WishlistContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import API from "../services/api";
 import { Heart, History, House, LogOut, Package, Search, Settings, ShoppingBag, ShoppingCart, User } from "lucide-react";
+import { clearStorageKeepDevice } from "../utils/auth";
 
 function Navbar({ products = [] }) {
   const router = useRouter();
@@ -127,7 +128,7 @@ function Navbar({ products = [] }) {
 
   const handleLogout = () => {
     if (typeof window !== "undefined") {
-      localStorage.clear();
+      clearStorageKeepDevice();
     }
     setToken(null);
     setRole(null);

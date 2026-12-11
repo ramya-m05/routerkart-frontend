@@ -31,4 +31,22 @@ API.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Admin sessions last 12 hours. When one ends mid-task, go back to the admin login
+// instead of leaving every admin request failing.
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      typeof window !== "undefined" &&
+      error.response?.status === 401 &&
+      window.location.pathname.startsWith("/admin") &&
+      window.location.pathname !== "/admin/login"
+    ) {
+      ["token", "user", "userName", "role"].forEach((key) => localStorage.removeItem(key));
+      window.location.assign("/admin/login?expired=1");
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default API;

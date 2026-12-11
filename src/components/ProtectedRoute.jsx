@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getUser, getToken } from "../utils/auth";
+import { getUser, getToken, clearStorageKeepDevice } from "../utils/auth";
 
 function ProtectedRoute({ children }) {
   const router = useRouter();
@@ -14,7 +14,7 @@ function ProtectedRoute({ children }) {
 
     if (!token || token === "undefined" || !user) {
       if (typeof window !== "undefined") {
-        localStorage.clear();
+        clearStorageKeepDevice();
       }
       router.replace("/login");
     } else {

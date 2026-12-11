@@ -32,6 +32,31 @@ export const clearSession = () => {
   localStorage.removeItem("role");
 };
 
+/* Admin "remember this device": lets this browser skip the emailed login code. It must
+   survive logout, so code that wipes storage uses clearStorageKeepDevice(). */
+export const ADMIN_DEVICE_KEY = "rk_admin_device";
+
+export const getAdminDeviceToken = () => {
+  if (typeof window === "undefined") return undefined;
+  return localStorage.getItem(ADMIN_DEVICE_KEY) || undefined;
+};
+
+export const saveAdminDeviceToken = (token) => {
+  if (typeof window !== "undefined" && token) localStorage.setItem(ADMIN_DEVICE_KEY, token);
+};
+
+export const forgetAdminDeviceToken = () => {
+  if (typeof window !== "undefined") localStorage.removeItem(ADMIN_DEVICE_KEY);
+};
+
+/** localStorage.clear(), except the remembered-device token. */
+export const clearStorageKeepDevice = () => {
+  if (typeof window === "undefined") return;
+  const device = localStorage.getItem(ADMIN_DEVICE_KEY);
+  localStorage.clear();
+  if (device) localStorage.setItem(ADMIN_DEVICE_KEY, device);
+};
+
 export const logout = () => {
   if (typeof window !== "undefined") {
     clearSession();
