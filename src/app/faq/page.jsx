@@ -4,7 +4,7 @@ import { useState, useId } from "react";
 import Link from "next/link";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import Footer from "../../components/Footer";
-import { Search, SearchX } from "lucide-react";
+import { Funnel, Search, SearchX } from "lucide-react";
 
 const CATEGORIES = [
   { id: "all", label: "All Questions" },
@@ -294,15 +294,17 @@ export default function FaqPage() {
         </div>
 
         {/* CATEGORY TABS */}
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "24px" }}>
+        <Funnel size={17} aria-hidden="true" color="#111" style={{ flexShrink: 0, marginTop: "10px" }} />
         <div
           role="tablist"
           aria-label="FAQ Categories"
           style={{
             display: "flex",
             gap: "8px",
+            minWidth: 0,
             overflowX: "auto",
             paddingBottom: "12px",
-            marginBottom: "24px",
             scrollbarWidth: "none",
           }}
         >
@@ -337,6 +339,7 @@ export default function FaqPage() {
               </button>
             );
           })}
+        </div>
         </div>
 
         {/* FAQ ACCORDION LIST */}

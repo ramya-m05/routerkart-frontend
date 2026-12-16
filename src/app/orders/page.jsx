@@ -6,6 +6,7 @@ import Link from "next/link";
 import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { Package } from "lucide-react";
+import { FilterMenu } from "../../components/Filters";
 import { formatOrderNumber } from "../../utils/orderNumber";
 
 const trackingUrl = (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`;
@@ -180,6 +181,20 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
+  const [filters, setFilters] = useState({ status: "all" });
+
+  // Only the statuses this customer actually has
+  const statusOf = (order) => order.status?.toLowerCase() || "pending";
+  const statusFilters = [{
+    key: "status",
+    label: "Order status",
+    options: [
+      { value: "all", label: "All orders" },
+      ...[...new Set(orders.map(statusOf))]
+        .map((status) => ({ value: status, label: status.replace(/_/g, " ").replace(/^./, (ch) => ch.toUpperCase()) })),
+    ],
+  }];
+  const visibleOrders = orders.filter((o) => filters.status === "all" || statusOf(o) === filters.status);
 
   const fetchOrders = async () => {
     try {
@@ -268,7 +283,12 @@ export default function Orders() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            {orders.map((order) => {
+            {statusFilters[0].options.length > 2 && (
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <FilterMenu groups={statusFilters} values={filters} onChange={setFilters} />
+              </div>
+            )}
+            {visibleOrders.map((order) => {
               const cfg =
                 STATUS_STYLE[order.status?.toLowerCase()] ||
                 STATUS_STYLE.pending;

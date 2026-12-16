@@ -5,6 +5,7 @@ import API from "../services/api";
 import toast from "react-hot-toast";
 import LeadOrigin from "./LeadOrigin";
 import { Search } from "lucide-react";
+import { FilterLabel } from "./Filters";
 
 const STATUS_BADGE = {
   new: { label: "New", color: "#b91c1c", bg: "#FEF2F2", border: "#FECACA" },
@@ -141,7 +142,8 @@ export default function AdminLeadsPanel({
             Customer product enquiries and bulk-order leads
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+          <FilterLabel />
           {[
             { key: "all", label: `All (${counts.total ?? enquiries.length})` },
             { key: "new", label: `New (${counts.new ?? 0})` },

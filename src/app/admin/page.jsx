@@ -8,6 +8,8 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import AdminLeadsPanel from "../../components/AdminLeadsPanel";
 import SourceBadge from "../../components/SourceBadge";
+import { FilterMenu } from "../../components/Filters";
+import { CUSTOMER_FILTERS, defaultFilters, matchesCustomerFilters, matchesProductFilters, productFilters } from "../../utils/listFilters";
 import { Camera, ChartColumn, Cloud, IndianRupee, Layers, Package, Pencil, Search, Smartphone, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
 
 const DEFAULT_CATS = [
@@ -89,6 +91,8 @@ export default function AdminDashboard() {
   const [customers, setCustomers] = useState([]);
   const [showCustomers, setShowCustomers] = useState(false);
   const [customerSearch, setCustomerSearch] = useState("");
+  const [customerFilters, setCustomerFilters] = useState(() => defaultFilters(CUSTOMER_FILTERS));
+  const [prodFilters, setProdFilters] = useState({ category: "all", stock: "all" });
 
   /* ── leads & unseen orders ── */
   const [unseenOrderCount, setUnseenOrderCount] = useState(0);
@@ -636,18 +640,23 @@ export default function AdminDashboard() {
   };
 
   /* ── filtered lists ── */
+  const prodFilterGroups = productFilters(
+    [...new Set(products.map((p) => p.category).filter(Boolean))].sort()
+  );
   const filteredProducts = products.filter(
     (p) =>
-      p.name?.toLowerCase().includes(searchProd.toLowerCase()) ||
-      p.category?.toLowerCase().includes(searchProd.toLowerCase()) ||
-      p.brand?.toLowerCase().includes(searchProd.toLowerCase())
+      matchesProductFilters(p, prodFilters) &&
+      (p.name?.toLowerCase().includes(searchProd.toLowerCase()) ||
+        p.category?.toLowerCase().includes(searchProd.toLowerCase()) ||
+        p.brand?.toLowerCase().includes(searchProd.toLowerCase()))
   );
 
   const filteredCustomers = customers.filter(
     (c) =>
-      c.name?.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.email?.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.phone?.toString().includes(customerSearch.trim())
+      matchesCustomerFilters(c, customerFilters) &&
+      (c.name?.toLowerCase().includes(customerSearch.toLowerCase()) ||
+        c.email?.toLowerCase().includes(customerSearch.toLowerCase()) ||
+        c.phone?.toString().includes(customerSearch.trim()))
   );
 
   const catColor = (cat) =>
@@ -1148,7 +1157,8 @@ export default function AdminDashboard() {
               ))}
             </div>
 
-            {/* Search */}
+            {/* Search + filter */}
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
             <div
               style={{
                 display: "flex",
@@ -1158,7 +1168,8 @@ export default function AdminDashboard() {
                 borderRadius: "8px",
                 padding: "0 14px",
                 background: "#f9f9f9",
-                marginBottom: "14px",
+                flex: 1,
+                minWidth: 0,
               }}
             >
               <Search size={15} aria-hidden="true" color="#888" />
@@ -1173,9 +1184,12 @@ export default function AdminDashboard() {
                   fontSize: "13px",
                   background: "transparent",
                   flex: 1,
+                  minWidth: 0,
                   fontFamily: "'DM Sans', sans-serif",
                 }}
               />
+            </div>
+            <FilterMenu groups={CUSTOMER_FILTERS} values={customerFilters} onChange={setCustomerFilters} />
             </div>
 
             {/* Table */}
@@ -1440,13 +1454,12 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* PRODUCT TABLE */}
+        {/* PRODUCT TABLE (no overflow clipping here: the filter panel opens over it) */}
         <div
           style={{
             background: "white",
             borderRadius: "12px",
             border: "1px solid #ececec",
-            overflow: "hidden",
             marginBottom: "20px",
             boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
           }}
@@ -1472,6 +1485,7 @@ export default function AdminDashboard() {
             >
               All Products
             </h3>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div
               style={{
                 display: "flex",
@@ -1499,8 +1513,10 @@ export default function AdminDashboard() {
                 }}
               />
             </div>
+            <FilterMenu groups={prodFilterGroups} values={prodFilters} onChange={setProdFilters} />
+            </div>
           </div>
-          <div style={{ overflowX: "auto" }}>
+          <div style={{ overflowX: "auto", borderRadius: "0 0 12px 12px" }}>
             <table
               style={{
                 width: "100%",

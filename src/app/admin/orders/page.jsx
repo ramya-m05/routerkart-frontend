@@ -7,6 +7,7 @@ import API from "../../../services/api";
 import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
 import LeadOrigin from "../../../components/LeadOrigin";
+import { FilterLabel } from "../../../components/Filters";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
 import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
@@ -194,7 +195,12 @@ export default function AdminOrders() {
             />
           </div>
 
+          <FilterLabel
+            count={Number(filterStatus !== "all") + Number(filterPayment !== "all")}
+            onClear={() => { setFilterStatus("all"); setFilterPayment("all"); }}
+          />
           <select
+            aria-label="Order status"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             style={styles.filterSelect}
@@ -208,6 +214,7 @@ export default function AdminOrders() {
           </select>
 
           <select
+            aria-label="Payment type"
             value={filterPayment}
             onChange={(e) => setFilterPayment(e.target.value)}
             style={styles.filterSelect}

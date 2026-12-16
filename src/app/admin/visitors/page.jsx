@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import API from "../../../services/api";
 import SourceBadge from "../../../components/SourceBadge";
+import { FilterLabel } from "../../../components/Filters";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 
 const RANGES = [
@@ -199,6 +200,10 @@ export default function AdminSiteVisitors() {
 
         {/* Filters */}
         <div style={{ ...styles.card, display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: "12px" }}>
+          <FilterLabel
+            count={Number(Boolean(event)) + Number(Boolean(source)) + Number(Boolean(query))}
+            onClear={() => { setEvent(""); setSource(""); setSearch(""); setQuery(""); setPage(1); }}
+          />
           <select value={view} onChange={(e) => { setView(e.target.value); setPage(1); }} style={{ ...styles.select, fontWeight: 700 }} aria-label="List">
             <option value="devices">One row per device</option>
             <option value="all">Every page view</option>

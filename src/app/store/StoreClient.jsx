@@ -11,6 +11,8 @@ import NotifyMeButton, { isOutOfStock } from "../../components/NotifyMeButton";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import { Heart, SearchX } from "lucide-react";
+import { FilterMenu } from "../../components/Filters";
+import { STORE_FILTERS, applyStoreFilters, defaultFilters } from "../../utils/listFilters";
 import { productPath } from "../../utils/seo";
 
 const CATEGORIES = [
@@ -72,6 +74,7 @@ export default function StoreClient({ initialProducts = [] }) {
     sortProductsNewestFirst(initialProducts)
   );
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [filters, setFilters] = useState(() => defaultFilters(STORE_FILTERS));
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(!initialProducts || initialProducts.length === 0);
@@ -100,7 +103,7 @@ export default function StoreClient({ initialProducts = [] }) {
     }
   }, [initialProducts]);
 
-  const filtered = products
+  const matching = products
     .filter((p) => {
       if (selectedCategory.toLowerCase() === "all") return true;
       if (selectedCategory === "GPON / ONT") return isGponOnt(p);
@@ -116,6 +119,7 @@ export default function StoreClient({ initialProducts = [] }) {
         p.description?.toLowerCase().includes(q)
       );
     });
+  const filtered = applyStoreFilters(matching, filters);
 
   return (
     <div
@@ -201,13 +205,14 @@ export default function StoreClient({ initialProducts = [] }) {
           padding: isMobile ? "16px" : "32px 40px",
         }}
       >
-        {/* CATEGORY STRIP */}
+        {/* FILTER + CATEGORY STRIP */}
+        <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: "flex-start", gap: "12px", marginBottom: "24px" }}>
+        <FilterMenu groups={STORE_FILTERS} values={filters} onChange={setFilters} align="left" />
         <div
           style={{
             display: "flex",
             gap: "6px",
             flexWrap: "wrap",
-            marginBottom: "24px",
             overflowX: isMobile ? "auto" : "visible",
             paddingBottom: isMobile ? "4px" : "0",
           }}
@@ -238,6 +243,7 @@ export default function StoreClient({ initialProducts = [] }) {
               {cat}
             </button>
           ))}
+        </div>
         </div>
 
         {/* LOADING */}
@@ -281,7 +287,7 @@ export default function StoreClient({ initialProducts = [] }) {
             >
               Nothing found
             </h3>
-            <p style={{ color: "#aaa" }}>Try a different category</p>
+            <p style={{ color: "#aaa" }}>Try a different category, or clear the filters</p>
           </div>
         )}
 
