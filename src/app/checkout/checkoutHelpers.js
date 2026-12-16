@@ -44,30 +44,27 @@ export function isPrePaymentAttempt(attempt) {
   return !protectedStatuses.has(attempt.status);
 }
 
-// How long a payment window that never reported a payment keeps blocking a new checkout.
-// Razorpay's webhook confirms real payments on the server well within this time, so a
-// paid attempt shows up in My Orders before the shopper may start fresh.
-export const FRESH_START_WAIT_MS = 15 * 60 * 1000;
-
 /**
- * May the shopper drop an earlier, unconfirmed checkout attempt and pay for their current
- * cart? Call only after checking My Orders found no confirmed order for the attempt.
- *  - never reached Razorpay (or pure COD): yes
- *  - Razorpay opened but no payment reported: yes, once FRESH_START_WAIT_MS has passed
- *  - Razorpay reported a payment: no (it must be reconciled, never paid twice)
+ * "Start fresh": may the shopper drop an earlier attempt and pay for their current cart?
+ * The server asks Razorpay, so an unpaid attempt is dropped at once and a paid one never is.
+ * @returns {Promise<{ allowed: boolean, message?: string }>}
  */
-export function freshStartDecision(attempt, nowMs = Date.now()) {
-  if (!attempt) return { allowed: true };
+export async function requestFreshStart(api, attempt) {
+  const paidMessage =
+    "Razorpay shows a payment for the earlier attempt. Please check My Orders, or message us on WhatsApp, before paying again.";
   if (attempt.razorpayPaymentId || attempt.verified) {
-    return { allowed: false, reason: "payment-reported" };
+    return { allowed: false, message: paidMessage };
   }
-  if (isPrePaymentAttempt(attempt)) return { allowed: true };
-  const since = Date.parse(attempt.updatedAt || attempt.createdAt || "") || nowMs;
-  const waitMs = since + FRESH_START_WAIT_MS - nowMs;
-  if (waitMs > 0) {
-    return { allowed: false, reason: "payment-window", waitMinutes: Math.ceil(waitMs / 60000) };
+  const { data } = await api.post("/payment/release-attempt", { checkoutAttemptId: attempt.key });
+  if (data?.released === true) return { allowed: true };
+  if (data?.reason === "paid") return { allowed: false, message: paidMessage };
+  if (data?.waitMinutes) {
+    return {
+      allowed: false,
+      message: `A payment for the earlier attempt is still in progress. If you don't finish it, you can start fresh in about ${data.waitMinutes} min.`,
+    };
   }
-  return { allowed: true };
+  return { allowed: false, message: "We couldn't check the earlier payment just now. Please try again in a minute." };
 }
 
 export function attemptMatchesCart(attempt, cart = []) {

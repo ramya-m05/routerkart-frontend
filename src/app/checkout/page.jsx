@@ -48,7 +48,7 @@ import {
   restoreAttemptCartItems,
   saveCheckoutDraft,
   shouldInvalidateAttemptForCartChange,
-  freshStartDecision,
+  requestFreshStart,
   shouldPromptAddressSave,
 } from "./checkoutHelpers";
 import { Banknote, CircleCheck, CreditCard, TriangleAlert } from "lucide-react";
@@ -984,7 +984,7 @@ export default function Checkout() {
   };
 
   // Drop an earlier attempt that never got paid so the shopper can pay for their current
-  // cart. My Orders is checked first; an attempt Razorpay reported as paid is never dropped.
+  // cart. My Orders is checked first, then the server asks Razorpay; a paid attempt is kept.
   const handleStartFresh = async () => {
     if (!savedAttempt || !authenticatedUserId || attemptRestoreState.reconciling) return;
     setAttemptRestoreState((prev) => ({ ...prev, reconciling: true, error: "" }));
@@ -995,15 +995,12 @@ export default function Checkout() {
         await completeConfirmedAttempt(authenticatedUserId, savedAttempt, confirmedOrder);
         return;
       }
-      const decision = freshStartDecision(savedAttempt);
+      const decision = await requestFreshStart(checkoutAPI, savedAttempt);
       if (!decision.allowed) {
         setAttemptRestoreState((prev) => ({
           ...prev,
           reconciling: false,
-          error:
-            decision.reason === "payment-reported"
-              ? "Razorpay reported a payment for the earlier attempt. Please check My Orders, or message us on WhatsApp, before paying again."
-              : `A payment window was opened for the earlier attempt. If you paid, the order will appear in My Orders shortly. You can start fresh in about ${decision.waitMinutes} min.`,
+          error: decision.message,
         }));
         return;
       }
