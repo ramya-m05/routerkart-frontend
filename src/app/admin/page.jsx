@@ -8,6 +8,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { sortProductsNewestFirst } from "../../utils/productOrder";
 import AdminLeadsPanel from "../../components/AdminLeadsPanel";
 import SourceBadge from "../../components/SourceBadge";
+import Dropdown from "../../components/Dropdown";
 import { FilterMenu } from "../../components/Filters";
 import { CUSTOMER_FILTERS, defaultFilters, matchesCustomerFilters, matchesProductFilters, productFilters } from "../../utils/listFilters";
 import { Camera, ChartColumn, Cloud, IndianRupee, Layers, Package, Pencil, Search, Smartphone, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
@@ -1961,11 +1962,17 @@ export default function AdminDashboard() {
                   <label style={lbl}>
                     Category <Req />
                   </label>
-                  <select
+                  <Dropdown
+                    ariaLabel="Category"
+                    placeholder="Select category"
                     style={inp}
                     value={category}
-                    onChange={(e) => {
-                      if (e.target.value === "__new__") {
+                    options={[
+                      ...categories.map((c) => ({ value: c, label: c })),
+                      { value: "__new__", label: "Add new category…" },
+                    ]}
+                    onChange={(picked) => {
+                      if (picked === "__new__") {
                         const n = window.prompt(
                           "Enter new category name:"
                         );
@@ -1986,20 +1993,10 @@ export default function AdminDashboard() {
                           setCategory(val);
                         }
                       } else {
-                        setCategory(e.target.value);
+                        setCategory(picked);
                       }
                     }}
-                  >
-                    <option value="">Select category</option>
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                    <option value="__new__">
-                      Add new category…
-                    </option>
-                  </select>
+                  />
                 </div>
               </div>
 

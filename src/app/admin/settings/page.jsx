@@ -1,5 +1,6 @@
 "use client";
 
+import Dropdown from "../../../components/Dropdown";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -410,14 +411,16 @@ export default function AdminShippingSettings() {
 
               <div style={{ marginBottom: "14px" }}>
                 <label style={lbl}>Default Shipping Service *</label>
-                <select
+                <Dropdown
+                  ariaLabel="Default shipping service"
                   style={inp}
                   value={defaultShippingMode}
-                  onChange={(e) => setDefaultShippingMode(e.target.value)}
-                >
-                  <option value="Express">Express (Air / Fastest)</option>
-                  <option value="Surface">Surface (Ground Transport)</option>
-                </select>
+                  onChange={setDefaultShippingMode}
+                  options={[
+                    { value: "Express", label: "Express (Air / Fastest)" },
+                    { value: "Surface", label: "Surface (Ground Transport)" },
+                  ]}
+                />
               </div>
 
               <div>
@@ -547,10 +550,16 @@ export default function AdminShippingSettings() {
             </div>
             <div>
               <label style={lbl}>Payment Mode</label>
-              <select style={inp} value={simMode} onChange={(e) => setSimMode(e.target.value)}>
-                <option value="online">Prepaid (Online)</option>
-                <option value="cod">Cash on Delivery (COD)</option>
-              </select>
+              <Dropdown
+                ariaLabel="Payment mode"
+                style={inp}
+                value={simMode}
+                onChange={setSimMode}
+                options={[
+                  { value: "online", label: "Prepaid (Online)" },
+                  { value: "cod", label: "Cash on Delivery (COD)" },
+                ]}
+              />
             </div>
           </div>
 

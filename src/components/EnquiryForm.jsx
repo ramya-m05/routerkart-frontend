@@ -1,5 +1,6 @@
 "use client";
 
+import Dropdown from "./Dropdown";
 import { useState, useEffect, useRef } from "react";
 import API from "../services/api";
 import { getLeadAttribution } from "../utils/visitTracking";
@@ -323,18 +324,20 @@ export default function EnquiryForm({
             </div>
             <div>
               <label style={lbl}>Enquiry Type</label>
-              <select
+              <Dropdown
+                ariaLabel="Enquiry type"
                 value={enquiryType}
-                onChange={(e) => {
-                  setEnquiryType(e.target.value);
+                onChange={(next) => {
+                  setEnquiryType(next);
                   resetSubmissionKey();
                 }}
+                options={[
+                  { value: "bulk_order", label: "Bulk Order Quote" },
+                  { value: "product", label: "Product Question" },
+                  { value: "general", label: "General Support" },
+                ]}
                 style={inp}
-              >
-                <option value="bulk_order">Bulk Order Quote</option>
-                <option value="product">Product Question</option>
-                <option value="general">General Support</option>
-              </select>
+              />
             </div>
           </div>
 
@@ -349,18 +352,16 @@ export default function EnquiryForm({
             <div>
               <label style={lbl}>Product Context (Optional)</label>
               {products.length > 0 ? (
-                <select
+                <Dropdown
+                  ariaLabel="Product"
                   value={selectedProductId}
-                  onChange={(e) => handleProductPick(e.target.value)}
+                  onChange={handleProductPick}
+                  options={[
+                    { value: "", label: "Select a product or describe below" },
+                    ...products.map((p) => ({ value: p._id, label: p.name })),
+                  ]}
                   style={inp}
-                >
-                  <option value="">Select a product or describe below</option>
-                  {products.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                />
               ) : (
                 <input
                   value={productName}

@@ -1,5 +1,6 @@
 "use client";
 
+import Dropdown from "../../components/Dropdown";
 import { useState, useContext, useEffect, useRef } from "react";
 import API from "../../services/api";
 import { CartContext } from "../../context/CartContext";
@@ -1938,21 +1939,14 @@ export default function Checkout() {
                   <p style={autofillNoteStyle}>✓ Auto-filled from PIN code</p>
                 )}
                 {lookupStatus === "choose" && (
-                  <select
-                    aria-label="Choose your locality"
+                  <Dropdown
+                    ariaLabel="Choose your locality"
+                    placeholder={`Choose your locality (${lookupOffices.length} found for this PIN)`}
                     value=""
-                    onChange={(e) => handleLocalityChoice(e.target.value)}
+                    onChange={handleLocalityChoice}
+                    options={lookupOffices.map((o) => ({ value: o.name, label: o.name }))}
                     style={{ ...inp, marginTop: "8px" }}
-                  >
-                    <option value="">
-                      {`Choose your locality (${lookupOffices.length} found for this PIN)`}
-                    </option>
-                    {lookupOffices.map((o) => (
-                      <option key={o.name} value={o.name}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
               </div>
               <div>
@@ -1986,14 +1980,16 @@ export default function Checkout() {
               <label style={lbl}>
                 State <span style={{ color: "#e53e3e" }}>*</span>
               </label>
-              <select
+              <Dropdown
+                ariaLabel="State"
+                placeholder="Select state"
                 value={state}
-                onChange={(e) => {
-                  const chosen = e.target.value;
-                  stateManuallyChosenRef.current = Boolean(chosen);
+                onChange={(chosen) => {
+                  stateManuallyChosenRef.current = true;
                   setState(chosen);
                   setAutofilled((prev) => ({ ...prev, state: false }));
                 }}
+                options={INDIAN_STATES.map((s) => ({ value: s, label: s }))}
                 style={{
                   ...inp,
                   ...(pinStateMismatch.mismatch
@@ -2002,16 +1998,7 @@ export default function Checkout() {
                     ? { background: AUTOFILL_BG, borderColor: AUTOFILL_BORDER }
                     : {}),
                 }}
-                onFocus={onFocus}
-                onBlur={onBlur}
-              >
-                <option value="">Select state</option>
-                {INDIAN_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              />
               {pinStateMismatch.mismatch ? (
                 <p
                   role="alert"

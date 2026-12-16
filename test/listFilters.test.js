@@ -7,6 +7,10 @@ import {
   countActiveFilters,
   defaultFilters,
   matchesCustomerFilters,
+  matchesDateFilter,
+  matchesOrderFilters,
+  orderFilters,
+  sortOrders,
   matchesProductFilters,
   productFilters,
 } from "../src/utils/listFilters.js";
@@ -64,4 +68,45 @@ test("the badge counts only filters that differ from the default", () => {
   const groups = productFilters(["Router"]);
   assert.equal(countActiveFilters(groups, defaultFilters(groups)), 0);
   assert.equal(countActiveFilters(groups, { category: "Router", stock: "low" }), 2);
+});
+
+test("orders: date ranges use whole days", () => {
+  const now = new Date(2026, 11, 16, 1, 0);
+  const at = (...d) => new Date(...d).toISOString();
+  const match = (createdAt, f) => matchesDateFilter(createdAt, { from: "", to: "", ...f }, now);
+  const lateYesterday = at(2026, 11, 15, 23, 59);
+  assert.equal(match(at(2026, 11, 16, 0, 0), { date: "today" }), true);
+  assert.equal(match(lateYesterday, { date: "today" }), false);
+  assert.equal(match(lateYesterday, { date: "yesterday" }), true);
+  assert.equal(match(at(2026, 11, 10, 0, 0), { date: "7" }), true);
+  assert.equal(match(at(2026, 11, 9, 23, 0), { date: "7" }), false);
+  assert.equal(match(at(2026, 11, 1), { date: "month" }), true);
+  assert.equal(match(at(2026, 10, 30), { date: "month" }), false);
+  assert.equal(match(lateYesterday, { date: "custom", from: "2026-12-15", to: "2026-12-15" }), true);
+  assert.equal(match(lateYesterday, { date: "custom", from: "2026-12-16" }), false);
+  assert.equal(match(lateYesterday, { date: "custom" }), true);
+  assert.equal(match(undefined, { date: "today" }), false);
+});
+
+test("orders: filters combine, and custom dates count as one filter", () => {
+  const groups = orderFilters([{ value: "pending", label: "Pending" }]);
+  const order = { status: "pending", paymentMode: "cod", createdAt: new Date().toISOString() };
+  const all = defaultFilters(groups);
+  assert.equal(matchesOrderFilters(order, all), true);
+  assert.equal(matchesOrderFilters(order, { ...all, status: "pending", payment: "cod", date: "today" }), true);
+  assert.equal(matchesOrderFilters(order, { ...all, status: "pending", payment: "online" }), false);
+  assert.equal(countActiveFilters(groups, { ...all, date: "custom", from: "2026-12-01" }), 1);
+});
+
+test("orders: sorting by date and amount leaves the input alone", () => {
+  const orders = [
+    { _id: "a", createdAt: "2026-12-10", totalAmount: 500 },
+    { _id: "b", createdAt: "2026-12-16", totalAmount: 100 },
+    { _id: "c", createdAt: "2026-12-01", totalAmount: 900 },
+  ];
+  assert.equal(ids(sortOrders(orders, "newest")), "bac");
+  assert.equal(ids(sortOrders(orders, "oldest")), "cab");
+  assert.equal(ids(sortOrders(orders, "amount-desc")), "cab");
+  assert.equal(ids(sortOrders(orders, "amount-asc")), "bac");
+  assert.equal(ids(orders), "abc");
 });

@@ -43,6 +43,35 @@ export const CUSTOMER_FILTERS = [
   ] },
 ];
 
+/* `type: "date"` groups are plain date boxes, shown only while `showWhen` says so. */
+const isCustomDate = (values) => values.date === "custom";
+export const orderFilters = (statuses) => [
+  { key: "date", label: "Order date", options: [
+    { value: "all", label: "Any date" },
+    { value: "today", label: "Today" },
+    { value: "yesterday", label: "Yesterday" },
+    { value: "7", label: "Last 7 days" },
+    { value: "30", label: "Last 30 days" },
+    { value: "month", label: "This month" },
+    { value: "custom", label: "Choose dates" },
+  ] },
+  { key: "from", label: "From", type: "date", showWhen: isCustomDate },
+  { key: "to", label: "To", type: "date", showWhen: isCustomDate },
+  { key: "status", label: "Order status", options: [{ value: "all", label: "All statuses" }, ...statuses] },
+  { key: "payment", label: "Payment", options: [
+    { value: "all", label: "All payments" },
+    { value: "online", label: "Online" },
+    { value: "cod", label: "Cash on delivery" },
+  ] },
+];
+
+export const ORDER_SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "amount-desc", label: "Amount: high to low" },
+  { value: "amount-asc", label: "Amount: low to high" },
+];
+
 export const productFilters = (categories) => [
   { key: "category", label: "Category", options: [
     { value: "all", label: "All categories" },
@@ -57,10 +86,10 @@ export const productFilters = (categories) => [
 ];
 
 export const defaultFilters = (groups) =>
-  Object.fromEntries(groups.map((g) => [g.key, g.options[0].value]));
+  Object.fromEntries(groups.map((g) => [g.key, g.options ? g.options[0].value : ""]));
 
 export const countActiveFilters = (groups, values) =>
-  groups.filter((g) => (values[g.key] ?? g.options[0].value) !== g.options[0].value).length;
+  groups.filter((g) => g.options && (values[g.key] ?? g.options[0].value) !== g.options[0].value).length;
 
 const matchesStock = (stock, wanted) => {
   const left = num(stock);
@@ -100,4 +129,37 @@ export function matchesCustomerFilters(c, { orders, phone, joined }, now = Date.
     matchesPresence(Boolean(c.phone), phone) &&
     (!joined || joined === "all" || now - new Date(c.createdAt).getTime() <= Number(joined) * DAY_MS)
   );
+}
+
+/* "2026-12-16" for a moment in the viewer's own time zone; these strings compare in date order. */
+const dayKey = (date) =>
+  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+
+export function matchesDateFilter(createdAt, { date, from, to }, now = new Date()) {
+  if (!date || date === "all") return true;
+  const created = new Date(createdAt);
+  if (Number.isNaN(created.getTime())) return false;
+  const day = dayKey(created);
+  const daysAgo = (n) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+
+  if (date === "custom") return (!from || day >= from) && (!to || day <= to);
+  if (date === "month") return day.slice(0, 7) === daysAgo(0).slice(0, 7);
+  if (date === "today") return day === daysAgo(0);
+  if (date === "yesterday") return day === daysAgo(1);
+  return day > daysAgo(Number(date)) && day <= daysAgo(0); // the last N days, counting today
+}
+
+export const matchesOrderFilters = (order, filters, now) =>
+  (filters.status === "all" || order.status === filters.status) &&
+  (filters.payment === "all" || order.paymentMode === filters.payment) &&
+  matchesDateFilter(order.createdAt, filters, now);
+
+export function sortOrders(orders, sort) {
+  const time = (o) => new Date(o.createdAt).getTime() || 0;
+  const compare = {
+    oldest: (a, b) => time(a) - time(b),
+    "amount-desc": (a, b) => num(b.totalAmount) - num(a.totalAmount),
+    "amount-asc": (a, b) => num(a.totalAmount) - num(b.totalAmount),
+  }[sort];
+  return [...orders].sort(compare || ((a, b) => time(b) - time(a)));
 }

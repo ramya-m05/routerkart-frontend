@@ -7,7 +7,9 @@ import API from "../../../services/api";
 import toast from "react-hot-toast";
 import ShipmentPanel from "./ShipmentPanel";
 import LeadOrigin from "../../../components/LeadOrigin";
-import { FilterLabel } from "../../../components/Filters";
+import Dropdown from "../../../components/Dropdown";
+import { FilterMenu } from "../../../components/Filters";
+import { ORDER_SORTS, defaultFilters, matchesOrderFilters, orderFilters, sortOrders } from "../../../utils/listFilters";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
 import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
@@ -22,13 +24,16 @@ const STATUS_CONFIG = {
   returned:         { color: "#6b7280", bg: "#F3F4F6", label: "Returned" },
 };
 
+const STATUS_OPTIONS = Object.entries(STATUS_CONFIG).map(([value, { label, color }]) => ({ value, label, color }));
+const ORDER_FILTERS = orderFilters(STATUS_OPTIONS);
+
 export default function AdminOrders() {
   const router = useRouter();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterPayment, setFilterPayment] = useState("all");
+  const [filters, setFilters] = useState(() => defaultFilters(ORDER_FILTERS));
+  const [sort, setSort] = useState("newest");
   const [expandedId, setExpandedId] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
   const [newlySeenIds, setNewlySeenIds] = useState(() => new Set());
@@ -123,19 +128,17 @@ export default function AdminOrders() {
 
   // FILTER — supports both old userId and new user field
   const filtered = useMemo(() => {
-    return orders.filter((o) => {
+    const matching = orders.filter((o) => {
       const userName = o.user?.name || o.userId?.name || "";
       const matchSearch =
         search === "" ||
         orderMatchesSearch(o, search) ||
         userName.toLowerCase().includes(search.toLowerCase());
 
-      const matchStatus = filterStatus === "all" || o.status === filterStatus;
-      const matchPayment = filterPayment === "all" || o.paymentMode === filterPayment;
-
-      return matchSearch && matchStatus && matchPayment;
+      return matchSearch && matchesOrderFilters(o, filters);
     });
-  }, [orders, search, filterStatus, filterPayment]);
+    return sortOrders(matching, sort);
+  }, [orders, search, filters, sort]);
 
   const formatDate = (d) =>
     d
@@ -195,34 +198,8 @@ export default function AdminOrders() {
             />
           </div>
 
-          <FilterLabel
-            count={Number(filterStatus !== "all") + Number(filterPayment !== "all")}
-            onClear={() => { setFilterStatus("all"); setFilterPayment("all"); }}
-          />
-          <select
-            aria-label="Order status"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            style={styles.filterSelect}
-          >
-            <option value="all">All Statuses</option>
-            {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (
-              <option key={val} value={val}>
-                {cfg.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Payment type"
-            value={filterPayment}
-            onChange={(e) => setFilterPayment(e.target.value)}
-            style={styles.filterSelect}
-          >
-            <option value="all">All Payments</option>
-            <option value="online">Online</option>
-            <option value="cod">COD</option>
-          </select>
+          <FilterMenu groups={ORDER_FILTERS} values={filters} onChange={setFilters} />
+          <Dropdown ariaLabel="Sort orders" value={sort} options={ORDER_SORTS} onChange={setSort} style={styles.sortSelect} />
 
           <span style={styles.resultCount}>
             {filtered.length} order{filtered.length !== 1 ? "s" : ""}
@@ -283,14 +260,14 @@ export default function AdminOrders() {
                   </div>
 
                   {/* USER */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={styles.userName}>{customerName}</p>
+                  <div style={{ flex: "1 1 150px", minWidth: 0 }}>
+                    <p style={styles.userName} title={customerName}>{customerName}</p>
                     <p style={styles.userPhone}>{order.phone || "—"}</p>
                   </div>
 
                   {/* ITEMS PREVIEW */}
-                  <div style={{ minWidth: "140px" }}>
-                    <p style={styles.itemsPreview}>
+                  <div style={{ flex: "2 1 180px", minWidth: 0 }}>
+                    <p style={styles.itemsPreview} title={order.items?.map((i) => i.name).join(", ")}>
                       {order.items?.slice(0, 2).map((i) => i.name).join(", ")}
                       {order.items?.length > 2 ? ` +${order.items.length - 2} more` : ""}
                     </p>
@@ -339,18 +316,14 @@ export default function AdminOrders() {
 
                   {/* ACTIONS */}
                   <div style={styles.orderActions}>
-                    <select
+                    <Dropdown
+                      ariaLabel={`Status of order ${formatOrderNumber(order)}`}
                       value={order.status}
-                      onChange={(e) => updateStatus(order._id, e.target.value)}
+                      options={STATUS_OPTIONS}
+                      onChange={(status) => updateStatus(order._id, status)}
                       disabled={isUpdating}
-                      style={{ ...styles.statusSelect, opacity: isUpdating ? 0.6 : 1 }}
-                    >
-                      {Object.entries(STATUS_CONFIG).map(([val, cfgItem]) => (
-                        <option key={val} value={val}>
-                          {cfgItem.label}
-                        </option>
-                      ))}
-                    </select>
+                      style={styles.statusSelect}
+                    />
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : order._id)}
                       style={styles.expandBtn}
@@ -514,7 +487,7 @@ const styles = {
   toolbar:      { display: "flex", gap: "12px", alignItems: "center", marginBottom: "20px", flexWrap: "wrap" },
   searchBox:    { display: "flex", alignItems: "center", gap: "8px", border: "2px solid #ececec", borderRadius: "8px", padding: "0 14px", background: "white", flex: 1, minWidth: "200px" },
   searchInput:  { border: "none", outline: "none", padding: "11px 0", fontSize: "13px", color: "#111", background: "transparent", flex: 1, fontFamily: "'DM Sans', sans-serif" },
-  filterSelect: { padding: "11px 14px", border: "2px solid #ececec", borderRadius: "8px", fontSize: "13px", fontWeight: "600", color: "#111", background: "white", outline: "none", cursor: "pointer", fontFamily: "'DM Sans', sans-serif" },
+  sortSelect:   { width: "190px", minHeight: "36px", padding: "8px 12px" },
   resultCount:  { fontSize: "12px", color: "#aaa", fontWeight: "700", whiteSpace: "nowrap" },
   ordersList:   { display: "flex", flexDirection: "column", gap: "12px" },
   orderCard:    { background: "white", borderRadius: "12px", border: "1px solid #ececec", overflow: "hidden", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
@@ -527,7 +500,7 @@ const styles = {
   itemCount:    { fontSize: "11px", color: "#aaa", margin: 0 },
   amount:       { fontWeight: "900", fontSize: "16px", color: "#111", margin: "0 0 5px", letterSpacing: "-0.3px" },
   orderActions: { display: "flex", gap: "8px", alignItems: "center", flexShrink: 0 },
-  statusSelect: { padding: "8px 12px", border: "2px solid #ececec", borderRadius: "6px", fontSize: "12px", fontWeight: "700", color: "#111", background: "white", outline: "none", cursor: "pointer", fontFamily: "'DM Sans', sans-serif" },
+  statusSelect: { width: "165px", padding: "8px 12px", fontSize: "12px", fontWeight: "700" },
   expandBtn:    { width: "34px", height: "34px", border: "2px solid #ececec", background: "white", borderRadius: "6px", cursor: "pointer", fontSize: "10px", fontWeight: "700", color: "#555" },
   expandedSection: { padding: "20px 24px 24px", borderTop: "2px solid #f0f0f0", background: "#FAFAF8" },
   expandedGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "24px" },

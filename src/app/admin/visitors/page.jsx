@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import API from "../../../services/api";
 import SourceBadge from "../../../components/SourceBadge";
-import { FilterLabel } from "../../../components/Filters";
+import Dropdown from "../../../components/Dropdown";
+import { FilterMenu } from "../../../components/Filters";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 
 const RANGES = [
@@ -12,6 +13,11 @@ const RANGES = [
   { days: 7, label: "7 days" },
   { days: 30, label: "30 days" },
   { days: 90, label: "90 days" },
+];
+
+const VIEWS = [
+  { value: "devices", label: "One row per device" },
+  { value: "all", label: "Every page view" },
 ];
 
 const EVENTS = [
@@ -132,6 +138,14 @@ export default function AdminSiteVisitors() {
   const stats = data?.stats;
   const topSource = stats?.sources?.[0];
   const visits = data?.visits || [];
+  const visitFilters = [
+    { key: "event", label: "Activity", options: EVENTS.map((ev) => ({ value: ev.key, label: ev.label })) },
+    { key: "source", label: "Source", options: [
+      { value: "", label: "All sources" },
+      // Keeps the chosen source listed even when the new results no longer include it
+      ...[...new Set([...(stats?.sources || []).map((s) => s.source), source])].filter(Boolean).map((s) => ({ value: s, label: s })),
+    ] },
+  ];
   const devices = data?.devices || [];
 
   return (
@@ -200,21 +214,13 @@ export default function AdminSiteVisitors() {
 
         {/* Filters */}
         <div style={{ ...styles.card, display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: "12px" }}>
-          <FilterLabel
-            count={Number(Boolean(event)) + Number(Boolean(source)) + Number(Boolean(query))}
-            onClear={() => { setEvent(""); setSource(""); setSearch(""); setQuery(""); setPage(1); }}
+          <FilterMenu
+            align="left"
+            groups={visitFilters}
+            values={{ event, source }}
+            onChange={(next) => { setEvent(next.event); setSource(next.source); setPage(1); }}
           />
-          <select value={view} onChange={(e) => { setView(e.target.value); setPage(1); }} style={{ ...styles.select, fontWeight: 700 }} aria-label="List">
-            <option value="devices">One row per device</option>
-            <option value="all">Every page view</option>
-          </select>
-          <select value={event} onChange={(e) => { setEvent(e.target.value); setPage(1); }} style={styles.select} aria-label="Activity type">
-            {EVENTS.map((ev) => <option key={ev.key} value={ev.key}>{ev.label}</option>)}
-          </select>
-          <select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} style={styles.select} aria-label="Source">
-            <option value="">All sources</option>
-            {(stats?.sources || []).map((s) => <option key={s.source} value={s.source}>{s.source}</option>)}
-          </select>
+          <Dropdown ariaLabel="List" value={view} options={VIEWS} onChange={(next) => { setView(next); setPage(1); }} style={{ width: "185px" }} />
           <form
             onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); setPage(1); }}
             style={{ display: "flex", gap: "6px", flex: 1, minWidth: "220px" }}

@@ -1,5 +1,6 @@
 "use client";
 
+import Dropdown from "../../components/Dropdown";
 import { useEffect, useState } from "react";
 import API from "../../services/api";
 import Navbar from "../../components/Navbar";
@@ -351,19 +352,13 @@ function AddressModal({ existing, onSave, onClose }) {
           <label style={lbl}>
             State <span style={{ color: "#e53e3e" }}>*</span>
           </label>
-          <select
+          <Dropdown
+            ariaLabel="State"
             value={form.state || "Karnataka"}
-            onChange={(e) => set("state", e.target.value)}
+            onChange={(next) => set("state", next)}
+            options={INDIAN_STATES.map((s) => ({ value: s, label: s }))}
             style={inp}
-            onFocus={fo}
-            onBlur={bl}
-          >
-            {INDIAN_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         {/* ROW 5 — Pincode + Phone */}

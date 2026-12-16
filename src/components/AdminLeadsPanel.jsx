@@ -4,8 +4,14 @@ import { useState, useMemo } from "react";
 import API from "../services/api";
 import toast from "react-hot-toast";
 import LeadOrigin from "./LeadOrigin";
-import { Search } from "lucide-react";
-import { FilterLabel } from "./Filters";
+import { Funnel, Search } from "lucide-react";
+import Dropdown from "./Dropdown";
+
+const LEAD_STATUSES = [
+  { value: "new", label: "New", color: "#dc2626" },
+  { value: "contacted", label: "Contacted", color: "#cc8800" },
+  { value: "closed", label: "Closed", color: "#16a34a" },
+];
 
 const STATUS_BADGE = {
   new: { label: "New", color: "#b91c1c", bg: "#FEF2F2", border: "#FECACA" },
@@ -143,7 +149,7 @@ export default function AdminLeadsPanel({
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-          <FilterLabel />
+          <Funnel size={16} aria-hidden="true" color="#111" />
           {[
             { key: "all", label: `All (${counts.total ?? enquiries.length})` },
             { key: "new", label: `New (${counts.new ?? 0})` },
@@ -334,28 +340,14 @@ export default function AdminLeadsPanel({
                     >
                       {formatDate(item.createdAt)}
                     </p>
-                    <select
-                      aria-label={`Status for ${item.name}`}
+                    <Dropdown
+                      ariaLabel={`Status for ${item.name}`}
                       value={st}
+                      options={LEAD_STATUSES}
                       disabled={isBusy}
-                      onChange={(e) =>
-                        handleStatusChange(item._id, e.target.value)
-                      }
-                      style={{
-                        padding: "6px 10px",
-                        borderRadius: "6px",
-                        border: "1px solid #d1d5db",
-                        fontSize: "12px",
-                        fontWeight: "700",
-                        background: "#fff",
-                        cursor: isBusy ? "not-allowed" : "pointer",
-                        fontFamily: "'DM Sans', sans-serif",
-                      }}
-                    >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="closed">Closed</option>
-                    </select>
+                      onChange={(next) => handleStatusChange(item._id, next)}
+                      style={{ width: "140px", padding: "7px 10px", fontSize: "12px", fontWeight: "700" }}
+                    />
                   </div>
                 </div>
 
