@@ -535,6 +535,7 @@ export default function Profile() {
 
   const [emailModal, setEmailModal] = useState(false);
   const [newEmail, setNewEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [otpStep, setOtpStep] = useState(OTP_STEP.IDLE);
   const [otp, setOtp] = useState("");
   const [otpTimer, setOtpTimer] = useState(0);
@@ -618,9 +619,13 @@ export default function Profile() {
       toast.error("Enter a valid email");
       return;
     }
+    if (!currentPassword) {
+      toast.error("Enter your current password");
+      return;
+    }
     setOtpStep(OTP_STEP.SENDING);
     try {
-      await API.post("/users/email-otp/send", { newEmail: newEmail.trim() });
+      await API.post("/users/email-otp/send", { newEmail: newEmail.trim(), currentPassword });
       setOtpStep(OTP_STEP.VERIFY);
       setOtpTimer(60);
       toast.success(`OTP sent to ${newEmail}`);
@@ -643,6 +648,7 @@ export default function Profile() {
       setUser(res.data);
       setEmailModal(false);
       setNewEmail("");
+      setCurrentPassword("");
       setOtp("");
       setOtpStep(OTP_STEP.IDLE);
       toast.success("Email updated");
@@ -1527,6 +1533,7 @@ export default function Profile() {
               <button
                 onClick={() => {
                   setEmailModal(false);
+                  setCurrentPassword("");
                   setOtpStep(OTP_STEP.IDLE);
                 }}
                 style={{
@@ -1552,6 +1559,18 @@ export default function Profile() {
                   placeholder="new@example.com"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
+                  style={{ ...inp, marginBottom: "16px" }}
+                  onFocus={(e) => (e.target.style.borderColor = "#FEE12B")}
+                  onBlur={(e) => (e.target.style.borderColor = "#e5e5e5")}
+                />
+                <label style={lbl} htmlFor="email-change-password">Current Password</label>
+                <input
+                  id="email-change-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="To confirm it's you"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
                   style={{ ...inp, marginBottom: "16px" }}
                   onFocus={(e) => (e.target.style.borderColor = "#FEE12B")}
                   onBlur={(e) => (e.target.style.borderColor = "#e5e5e5")}

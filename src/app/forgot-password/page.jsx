@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import API from "../../services/api";
+import { MIN_PASSWORD_LENGTH } from "../../utils/passwordPolicy";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { CircleCheck, Eye, EyeOff, KeyRound } from "lucide-react";
@@ -66,7 +67,7 @@ export default function ForgotPassword() {
   /* ── password strength ── */
   const getStrength = () => {
     if (!newPass) return null;
-    if (newPass.length < 6)
+    if (newPass.length < MIN_PASSWORD_LENGTH)
       return { label: "Weak", color: "#e53e3e", pct: 33 };
     if (newPass.length < 10)
       return { label: "Fair", color: "#cc8800", pct: 66 };
@@ -82,19 +83,12 @@ export default function ForgotPassword() {
       await API.post("/auth/forgot-password/send-otp", {
         email,
       });
-      toast.success("OTP sent to " + email);
+      // The API answers the same for unknown emails, so don't claim a code was sent
+      toast.success("If this email has an account, a code is on its way");
       setStep(STEP.OTP);
       startTimer();
     } catch (err) {
-      const msg = err.response?.data?.message;
-      if (
-        msg?.toLowerCase().includes("not found") ||
-        msg?.toLowerCase().includes("not registered")
-      ) {
-        toast.error("No account found with this email address");
-      } else {
-        toast.error(msg || "Failed to send OTP. Try again.");
-      }
+      toast.error(err.response?.data?.message || "Failed to send OTP. Try again.");
     } finally {
       setLoading(false);
     }
@@ -107,7 +101,7 @@ export default function ForgotPassword() {
       await API.post("/auth/forgot-password/send-otp", {
         email: email.trim().toLowerCase(),
       });
-      toast.success("New OTP sent!");
+      toast.success("If this email has an account, a new code is on its way");
       setOtp("");
       startTimer();
     } catch (err) {
@@ -147,8 +141,8 @@ export default function ForgotPassword() {
 
   /* ── STEP 3: Reset password ── */
   const handleResetPassword = async () => {
-    if (newPass.length < 6) {
-      return toast.error("Password must be at least 6 characters");
+    if (newPass.length < MIN_PASSWORD_LENGTH) {
+      return toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
     }
 
     if (newPass !== confirmP) {
@@ -611,7 +605,7 @@ export default function ForgotPassword() {
                   lineHeight: 1.6,
                 }}
               >
-                We sent a 6-digit OTP to
+                If this email has an account, we sent a 6-digit OTP to
                 <br />
                 <strong style={{ color: "#111" }}>{email}</strong>
               </p>
@@ -762,7 +756,7 @@ export default function ForgotPassword() {
                 <div style={{ position: "relative" }}>
                   <input
                     type={showPass ? "text" : "password"}
-                    placeholder="Minimum 6 characters"
+                    placeholder={`Minimum ${MIN_PASSWORD_LENGTH} characters`}
                     value={newPass}
                     onChange={(e) => setNewPass(e.target.value)}
                     style={{ ...inputBase, paddingRight: "50px" }}
@@ -876,16 +870,16 @@ export default function ForgotPassword() {
               <button
                 onClick={handleResetPassword}
                 disabled={
-                  loading || newPass.length < 6 || newPass !== confirmP
+                  loading || newPass.length < MIN_PASSWORD_LENGTH || newPass !== confirmP
                 }
                 style={{
                   ...btnPrimary,
                   opacity:
-                    loading || newPass.length < 6 || newPass !== confirmP
+                    loading || newPass.length < MIN_PASSWORD_LENGTH || newPass !== confirmP
                       ? 0.6
                       : 1,
                   cursor:
-                    loading || newPass.length < 6 || newPass !== confirmP
+                    loading || newPass.length < MIN_PASSWORD_LENGTH || newPass !== confirmP
                       ? "not-allowed"
                       : "pointer",
                   marginBottom: "12px",

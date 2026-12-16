@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import API from "../../services/api";
+import { MIN_PASSWORD_LENGTH } from "../../utils/passwordPolicy";
 import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { getLeadAttribution } from "../../utils/visitTracking";
@@ -51,7 +52,7 @@ export default function Signup() {
 
   const getStrength = () => {
     if (!password) return null;
-    if (password.length < 6)
+    if (password.length < MIN_PASSWORD_LENGTH)
       return { label: "Weak", color: "#e53e3e", pct: 33 };
     if (password.length < 10)
       return { label: "Fair", color: "#cc8800", pct: 66 };
@@ -77,8 +78,8 @@ export default function Signup() {
       toast.error("Enter a valid 10-digit phone number");
       return false;
     }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return false;
     }
     if (password !== confirmPass) {
@@ -429,7 +430,7 @@ export default function Signup() {
             <div style={{ position: "relative" }}>
               <input
                 type={showPass ? "text" : "password"}
-                placeholder="Minimum 6 characters"
+                placeholder={`Minimum ${MIN_PASSWORD_LENGTH} characters`}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 style={{ ...inp, paddingRight: "50px" }}

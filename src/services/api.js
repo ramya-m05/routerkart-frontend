@@ -44,6 +44,14 @@ API.interceptors.response.use(
     ) {
       ["token", "user", "userName", "role"].forEach((key) => localStorage.removeItem(key));
       window.location.assign("/admin/login?expired=1");
+    } else if (
+      typeof window !== "undefined" &&
+      error.response?.status === 401 &&
+      error.config?.headers?.Authorization
+    ) {
+      // This login was ended (password reset or account removed): forget it, so the page
+      // asks the shopper to sign in instead of failing again and again
+      ["token", "user", "userName", "role"].forEach((key) => localStorage.removeItem(key));
     }
     return Promise.reject(error);
   }
