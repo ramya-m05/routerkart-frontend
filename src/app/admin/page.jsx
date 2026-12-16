@@ -9,6 +9,7 @@ import { sortProductsNewestFirst } from "../../utils/productOrder";
 import AdminLeadsPanel from "../../components/AdminLeadsPanel";
 import SourceBadge from "../../components/SourceBadge";
 import Dropdown from "../../components/Dropdown";
+import SalesAnalytics from "../../components/SalesAnalytics";
 import { FilterMenu } from "../../components/Filters";
 import { CUSTOMER_FILTERS, defaultFilters, matchesCustomerFilters, matchesProductFilters, productFilters } from "../../utils/listFilters";
 import { Camera, ChartColumn, Cloud, IndianRupee, Layers, Package, Pencil, Search, Smartphone, Trash2, TriangleAlert, UserPlus, Users } from "lucide-react";
@@ -1357,6 +1358,8 @@ export default function AdminDashboard() {
         )}
 
         {/* STATS */}
+        {!showLeads && !showCatPanel && !showCustomers && <SalesAnalytics />}
+
         {stats.lowStock > 0 && (
           <div
             style={{
