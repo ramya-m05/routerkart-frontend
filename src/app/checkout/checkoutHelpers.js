@@ -45,26 +45,30 @@ export function isPrePaymentAttempt(attempt) {
 }
 
 /**
- * "Start fresh": may the shopper drop an earlier attempt and pay for their current cart?
+ * May an earlier checkout attempt be dropped so the shopper can pay for their current cart?
  * The server asks Razorpay, so an unpaid attempt is dropped at once and a paid one never is.
- * @returns {Promise<{ allowed: boolean, message?: string }>}
+ * orderConfirmed: the earlier attempt became a finished order, so there is nothing left to pay.
+ * @returns {Promise<{ allowed: boolean, orderConfirmed?: boolean, message?: string }>}
  */
 export async function requestFreshStart(api, attempt) {
-  const paidMessage =
-    "Razorpay shows a payment for the earlier attempt. Please check My Orders, or message us on WhatsApp, before paying again.";
-  if (attempt.razorpayPaymentId || attempt.verified) {
-    return { allowed: false, message: paidMessage };
-  }
   const { data } = await api.post("/payment/release-attempt", { checkoutAttemptId: attempt.key });
+  if (data?.reason === "order_confirmed") return { allowed: true, orderConfirmed: true };
+  // This browser saw Razorpay report a payment: only a finished order clears that
+  if (data?.reason === "paid" || attempt.razorpayPaymentId || attempt.verified) {
+    return {
+      allowed: false,
+      message:
+        "Razorpay shows a payment for your earlier order. Please check My Orders, or message us on WhatsApp, before paying again.",
+    };
+  }
   if (data?.released === true) return { allowed: true };
-  if (data?.reason === "paid") return { allowed: false, message: paidMessage };
   if (data?.waitMinutes) {
     return {
       allowed: false,
-      message: `A payment for the earlier attempt is still in progress. If you don't finish it, you can start fresh in about ${data.waitMinutes} min.`,
+      message: `A payment for your earlier order is still in progress. If you don't finish it, you can pay for this cart in about ${data.waitMinutes} min.`,
     };
   }
-  return { allowed: false, message: "We couldn't check the earlier payment just now. Please try again in a minute." };
+  return { allowed: false, message: "We couldn't check your earlier payment just now. Please try again in a minute." };
 }
 
 export function attemptMatchesCart(attempt, cart = []) {
@@ -114,102 +118,6 @@ export function isQuoteCurrentForCheckout(quoteContext, current) {
   return Object.keys(expected).every(
     (key) => String(quoteContext[key] ?? "") === String(expected[key] ?? "")
   );
-}
-
-/**
- * Safely restore a cart from an unresolved checkout attempt after verifying
- * live product availability and stock via backend APIs.
- * Never silently reuses or triggers a new payment order.
- */
-export async function restoreAttemptCartItems({ attempt, api }) {
-  const snapshotItems = attempt?.snapshot?.items || [];
-  if (!snapshotItems.length) {
-    return {
-      ok: false,
-      code: "NO_ATTEMPT_ITEMS",
-      message: "Original attempt items could not be read for restoration.",
-    };
-  }
-
-  let catalog = [];
-  try {
-    const productsRes = await api.get("/products");
-    catalog = Array.isArray(productsRes?.data) ? productsRes.data : [];
-  } catch (err) {
-    return {
-      ok: false,
-      code: "CATALOG_UNAVAILABLE",
-      message:
-        err?.response?.data?.message ||
-        "Could not verify current product availability. Try again or check My Orders.",
-    };
-  }
-
-  const byId = new Map(catalog.map((p) => [String(p._id), p]));
-  const displayById = new Map(
-    (attempt.snapshot.displayItems || []).map((d) => [String(d._id), d])
-  );
-
-  const restoredCart = [];
-  for (const item of snapshotItems) {
-    const productId = String(item.productId || item._id || "").trim();
-    const qty = Number(item.qty || 0);
-    const display = displayById.get(productId) || {};
-    const fresh = byId.get(productId);
-    const itemName = fresh?.name || display.name || `Product ${productId}`;
-
-    if (!fresh) {
-      return {
-        ok: false,
-        code: "PRODUCT_UNAVAILABLE",
-        message: `"${itemName}" is no longer available and cannot be restored. Check My Orders or contact support before starting another payment.`,
-      };
-    }
-
-    const availableStock = Number(fresh.stock ?? 0);
-    if (!Number.isFinite(availableStock) || availableStock < qty) {
-      return {
-        ok: false,
-        code: "INSUFFICIENT_STOCK",
-        message: `Insufficient stock to restore "${itemName}" (requested ${qty}, available ${Math.max(0, availableStock)}). Check My Orders or contact support if payment was already attempted.`,
-      };
-    }
-
-    restoredCart.push({
-      ...fresh,
-      _id: String(fresh._id),
-      name: fresh.name,
-      price: Number(fresh.price),
-      image:
-        (Array.isArray(fresh.images) && fresh.images[0]) ||
-        fresh.image ||
-        display.image ||
-        "",
-      stock: availableStock,
-      qty,
-      advancePayment: Boolean(fresh.advancePayment),
-      advanceAmount: Number(fresh.advanceAmount || 0),
-    });
-  }
-
-  try {
-    await api.post("/orders/check-stock", {
-      items: snapshotItems.map((i) => ({
-        productId: String(i.productId || i._id),
-        qty: Number(i.qty),
-      })),
-    });
-  } catch (err) {
-    return {
-      ok: false,
-      code: err?.response?.data?.code || "STOCK_CHECK_FAILED",
-      message:
-        err?.response?.data?.message ||
-        "Stock verification failed while restoring original attempt items.",
-    };
-  }
-
-  return { ok: true, items: restoredCart };
 }
 
 export function checkoutDraftKey(userId) {

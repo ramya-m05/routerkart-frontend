@@ -17,7 +17,6 @@ import {
   isDuplicateSavedAddress,
   isQuoteCurrentForCheckout,
   readCheckoutDraft,
-  restoreAttemptCartItems,
   saveCheckoutDraft,
   shouldInvalidateAttemptForCartChange,
   shouldPromptAddressSave,
@@ -232,65 +231,6 @@ test("dismissed Razorpay modal attempt handling, cart mismatch blocking and safe
     snapshot: { items: [{ productId: "p1", qty: 2 }] },
   };
   assert.equal(shouldInvalidateAttemptForCartChange(preGatewayAttempt, modifiedCart), true);
-
-  // 3. Restore original attempt items validates catalog & stock without calling payment endpoints
-  const calls = [];
-  const restoreSuccessApi = {
-    get: async (url) => {
-      calls.push(["GET", url]);
-      return {
-        data: [
-          {
-            _id: "p1",
-            name: "Router AX1800",
-            price: 2499,
-            stock: 5,
-            images: ["https://cdn.example/r.png"],
-          },
-        ],
-      };
-    },
-    post: async (url, body) => {
-      calls.push(["POST", url, body]);
-      return { data: { success: true } };
-    },
-  };
-  const restored = await restoreAttemptCartItems({
-    attempt: dismissedGatewayAttempt,
-    api: restoreSuccessApi,
-  });
-  assert.equal(restored.ok, true);
-  assert.equal(restored.items.length, 1);
-  assert.equal(restored.items[0]._id, "p1");
-  assert.equal(restored.items[0].qty, 2);
-  assert.deepEqual(
-    calls.map((c) => `${c[0]} ${c[1]}`),
-    ["GET /products", "POST /orders/check-stock"]
-  );
-
-  // 4. Out-of-stock original item fails safely with clear guidance
-  const restoreOosApi = {
-    get: async () => ({
-      data: [{ _id: "p1", name: "Router AX1800", price: 2499, stock: 1 }],
-    }),
-    post: async () => ({ data: { success: true } }),
-  };
-  const oosResult = await restoreAttemptCartItems({
-    attempt: dismissedGatewayAttempt,
-    api: restoreOosApi,
-  });
-  assert.equal(oosResult.ok, false);
-  assert.equal(oosResult.code, "INSUFFICIENT_STOCK");
-  assert.match(oosResult.message, /Router AX1800/);
-  assert.match(oosResult.message, /Insufficient stock/);
-
-  // Unavailable/deleted product fails safely
-  const missingResult = await restoreAttemptCartItems({
-    attempt: dismissedGatewayAttempt,
-    api: { get: async () => ({ data: [] }), post: async () => ({}) },
-  });
-  assert.equal(missingResult.ok, false);
-  assert.equal(missingResult.code, "PRODUCT_UNAVAILABLE");
 });
 
 test("save address consent requires login, non-duplicate valid address, and respects decline", () => {
@@ -387,10 +327,12 @@ test("start fresh: the server's Razorpay check decides, not a timer", async () =
   // Any unclear answer keeps the attempt
   assert.equal((await requestFreshStart(api({ released: false, reason: "gateway_unavailable" }), opened)).allowed, false);
   assert.equal((await requestFreshStart(api(undefined), opened)).allowed, false);
-  // Razorpay already reported a payment in this browser: never dropped, server not even asked
-  calls.length = 0;
+  // The earlier attempt became a finished order: nothing left to pay, whatever this browser saw
+  const done = api({ released: false, reason: "order_confirmed" });
+  assert.deepEqual(await requestFreshStart(done, opened), { allowed: true, orderConfirmed: true });
+  assert.deepEqual(await requestFreshStart(done, { ...opened, razorpayPaymentId: "pay_X" }), { allowed: true, orderConfirmed: true });
+  // Razorpay reported a payment in this browser: otherwise never dropped
   for (const extra of [{ razorpayPaymentId: "pay_X" }, { verified: true }]) {
     assert.equal((await requestFreshStart(api({ released: true }), { ...opened, ...extra })).allowed, false);
   }
-  assert.equal(calls.length, 0);
 });

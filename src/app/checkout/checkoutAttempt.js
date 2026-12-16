@@ -610,7 +610,7 @@ export function checkoutErrorMessage(error) {
     IDEMPOTENCY_KEY_CONFLICT:
       "This key is bound to different checkout details. Restore the original checkout or reconcile the existing attempt.",
     CHECKOUT_ATTEMPT_IN_PROGRESS:
-      "Another checkout attempt is unresolved. Recover it before starting another payment.",
+      "An earlier payment on your account is still open. If you didn't pay, please try again in a few minutes.",
     CHECKOUT_ATTEMPT_RECONCILIATION_REQUIRED:
       "Checkout needs reconciliation. No new payment attempt was started.",
     PAYMENT_INTENT_CONFLICT:

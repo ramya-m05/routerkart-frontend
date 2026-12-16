@@ -45,7 +45,6 @@ import {
   clearCheckoutDraft,
   isQuoteCurrentForCheckout,
   readCheckoutDraft,
-  restoreAttemptCartItems,
   saveCheckoutDraft,
   shouldInvalidateAttemptForCartChange,
   requestFreshStart,
@@ -228,11 +227,8 @@ export default function Checkout() {
     savedSignature: "",
     saving: false,
   });
-  const [attemptRestoreState, setAttemptRestoreState] = useState({
-    restoring: false,
-    reconciling: false,
-    error: "",
-  });
+  const [earlierAttemptCheck, setEarlierAttemptCheck] = useState({ checking: false, message: "" });
+  const earlierAttemptCheckRef = useRef(false);
 
   // ── PIN code → city / district / state autofill ──
   // idle | loading | resolved | choose | not_found | error
@@ -898,124 +894,56 @@ export default function Checkout() {
     }));
   };
 
-  const handleRestoreAttemptItems = async () => {
-    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.restoring) return;
-    setAttemptRestoreState((prev) => ({ ...prev, restoring: true, error: "" }));
-    try {
-      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
-      const outcome = await restoreAttemptCartItems({
-        attempt: savedAttempt,
-        api: checkoutAPI,
-      });
-      if (!outcome.ok) {
-        setAttemptRestoreState((prev) => ({
-          ...prev,
-          restoring: false,
-          error: outcome.message,
-        }));
-        toast.error(outcome.message);
-        return;
-      }
-
-      setCart(outcome.items);
+  // An unfinished attempt for a different cart is dropped quietly when Razorpay shows nothing
+  // was paid. The shopper only sees a message when a payment was made or is in progress.
+  const settleEarlierAttempt = () =>
+    runSingleFlight(earlierAttemptCheckRef, async () => {
+      setEarlierAttemptCheck({ checking: true, message: "" });
+      let message = "";
       try {
-        if (typeof window !== "undefined") {
-          localStorage.setItem("cart", JSON.stringify(outcome.items));
+        // The lock is held while a payment window is open, so another tab's payment is safe
+        const lock = await withCheckoutLock(
+          authenticatedUserId,
+          async () => {
+            const attempt = readCheckoutAttempt(authenticatedUserId);
+            if (!attempt || attempt.key !== savedAttempt?.key) {
+              reflectAttempt(attempt);
+              return;
+            }
+            const decision = await requestFreshStart(
+              createUserScopedApi(API, authenticatedUserId),
+              attempt
+            );
+            if (!decision.allowed) {
+              message = decision.message;
+              return;
+            }
+            clearCheckoutAttempt(authenticatedUserId, attempt.key);
+            reflectAttempt(null);
+            if (decision.orderConfirmed) {
+              toast.success("Your earlier order is confirmed. You can see it in My Orders.");
+            }
+          },
+          { tabId: tabIdRef.current || createCheckoutAttemptKey() }
+        );
+        if (!lock.acquired) {
+          message = "Checkout is open in another tab. Finish or close it there, then check again.";
         }
-      } catch (storageErr) {
-        console.error("Could not persist restored cart:", storageErr);
+      } catch (err) {
+        console.error("Could not check the earlier payment attempt:", err);
+        message = "We couldn't check your earlier payment just now. Please try again in a minute.";
+      } finally {
+        setEarlierAttemptCheck({ checking: false, message });
       }
+    });
 
-      // Restore the original attempt's fulfillment details so snapshot & quote stay aligned
-      const snap = savedAttempt.snapshot;
-      if (snap?.addressDetails) {
-        setDoorNo(snap.addressDetails.doorNo || "");
-        setHouseName(snap.addressDetails.houseName || "");
-        setCross(snap.addressDetails.cross || "");
-        setLandmark(snap.addressDetails.landmark || "");
-        setCity(snap.addressDetails.city || "");
-        setDistrict(snap.addressDetails.district || "");
-        setState(snap.addressDetails.state || "");
-        setPincode(snap.addressDetails.pincode || "");
-      }
-      if (snap?.phone) setPhone(snap.phone);
-      if (snap?.paymentMode) setPaymentMode(snap.paymentMode);
-
-      // Invalidate any stale quote so subtotal and shipping recalculate cleanly
-      quoteRequestRef.current += 1;
-      setShippingQuote(null);
-      setQuoteContext(null);
-      setQuoteError("");
-      setAttemptRestoreState({ restoring: false, reconciling: false, error: "" });
-      toast.success("Original attempt items restored. Recalculating shipping quote...");
-    } catch (err) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        "Could not restore original attempt items.";
-      setAttemptRestoreState((prev) => ({ ...prev, restoring: false, error: msg }));
-      toast.error(msg);
-    }
-  };
-
-  const handleCheckAttemptStatus = async () => {
-    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.reconciling) return;
-    setAttemptRestoreState((prev) => ({ ...prev, reconciling: true, error: "" }));
-    try {
-      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
-      const confirmedOrder = await reconcileCheckoutOrder(checkoutAPI, savedAttempt);
-      if (confirmedOrder) {
-        await completeConfirmedAttempt(authenticatedUserId, savedAttempt, confirmedOrder);
-        return;
-      }
-      setAttemptRestoreState((prev) => ({
-        ...prev,
-        reconciling: false,
-        error:
-          "This payment attempt is still pending or unpaid. Restore the original items to retry, or check My Orders.",
-      }));
-    } catch (err) {
-      setAttemptRestoreState((prev) => ({
-        ...prev,
-        reconciling: false,
-        error: err?.response?.data?.message || err?.message || "Could not check attempt status.",
-      }));
-    }
-  };
-
-  // Drop an earlier attempt that never got paid so the shopper can pay for their current
-  // cart. My Orders is checked first, then the server asks Razorpay; a paid attempt is kept.
-  const handleStartFresh = async () => {
-    if (!savedAttempt || !authenticatedUserId || attemptRestoreState.reconciling) return;
-    setAttemptRestoreState((prev) => ({ ...prev, reconciling: true, error: "" }));
-    try {
-      const checkoutAPI = createUserScopedApi(API, authenticatedUserId);
-      const confirmedOrder = await reconcileCheckoutOrder(checkoutAPI, savedAttempt);
-      if (confirmedOrder) {
-        await completeConfirmedAttempt(authenticatedUserId, savedAttempt, confirmedOrder);
-        return;
-      }
-      const decision = await requestFreshStart(checkoutAPI, savedAttempt);
-      if (!decision.allowed) {
-        setAttemptRestoreState((prev) => ({
-          ...prev,
-          reconciling: false,
-          error: decision.message,
-        }));
-        return;
-      }
-      clearCheckoutAttempt(authenticatedUserId, savedAttempt.key);
-      reflectAttempt(null);
-      setAttemptRestoreState((prev) => ({ ...prev, reconciling: false, error: "" }));
-      toast.success("Earlier attempt cleared. You can now pay for your current cart.");
-    } catch (err) {
-      setAttemptRestoreState((prev) => ({
-        ...prev,
-        reconciling: false,
-        error: err?.response?.data?.message || err?.message || "Could not check the earlier attempt.",
-      }));
-    }
-  };
+  useEffect(() => {
+    // An empty cart is still loading (or was just bought), and `loading` means Pay is running
+    if (!authenticatedUserId || !unresolvedCartMismatch || cart.length === 0 || loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows "Checking" while the server is asked
+    settleEarlierAttempt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mismatch, not per render
+  }, [authenticatedUserId, unresolvedCartMismatch, savedAttempt?.key, cart.length === 0, loading]);
 
   const validate = () => {
     if (!doorNo.trim()) {
@@ -1050,10 +978,8 @@ export default function Checkout() {
       toast.error("Please enter a valid 10-digit phone number");
       return false;
     }
-    if (savedAttempt && !attemptMatchesCart(savedAttempt, cart)) {
-      toast.error(
-        "Your cart changed since a previous payment attempt was started. Please resolve it before paying."
-      );
+    if (unresolvedCartMismatch || earlierAttemptCheck.checking) {
+      toast.error(earlierAttemptCheck.message || "Checking your earlier payment. Please try again in a moment.");
       return false;
     }
     if (!quoteIsCurrent) {
@@ -1219,10 +1145,34 @@ export default function Checkout() {
               tabId: tabIdRef.current,
             });
             try {
-              const { attempt, created } = getOrCreateCheckoutAttempt(
-                authenticatedUserId,
-                snapshot
-              );
+              let attemptResult;
+              try {
+                attemptResult = getOrCreateCheckoutAttempt(authenticatedUserId, snapshot);
+              } catch (conflict) {
+                // Same cart, but the address or payment mode changed since an unfinished attempt
+                if (conflict.code !== "CHECKOUT_ATTEMPT_SNAPSHOT_CONFLICT") throw conflict;
+                const decision = await requestFreshStart(checkoutAPI, conflict.attempt);
+                if (!decision.allowed || decision.orderConfirmed) {
+                  toast.error(
+                    decision.message ||
+                      "Your earlier order for these items is already confirmed. Please check My Orders."
+                  );
+                  return;
+                }
+                clearCheckoutAttempt(authenticatedUserId, conflict.attempt.key);
+                attemptResult = getOrCreateCheckoutAttempt(authenticatedUserId, snapshot);
+              }
+              if (
+                attemptResult.attempt.status === "reconciliation-required" &&
+                attemptResult.attempt.lastErrorCode === "CHECKOUT_ATTEMPT_IN_PROGRESS" &&
+                !attemptResult.attempt.razorpayPaymentId
+              ) {
+                // The server refused this attempt because another one was open, so it never
+                // reached Razorpay. Ask again with a new one; the server may have freed it.
+                clearCheckoutAttempt(authenticatedUserId, attemptResult.attempt.key);
+                attemptResult = getOrCreateCheckoutAttempt(authenticatedUserId, snapshot);
+              }
+              const { attempt, created } = attemptResult;
               activeAttempt = attempt;
               attemptRef.current = attempt;
               setSavedAttempt(attempt);
@@ -3055,117 +3005,40 @@ export default function Checkout() {
               </div>
             )}
 
-            {unresolvedCartMismatch && (
+            {unresolvedCartMismatch && earlierAttemptCheck.message && (
               <div
                 role="alert"
                 style={{
-                  background: "#FEF2F2",
-                  border: "1px solid #FCA5A5",
+                  background: "#FEF3C7",
+                  border: "1px solid #F59E0B",
                   borderRadius: "8px",
-                  padding: "12px 14px",
-                  fontSize: "12px",
-                  color: "#7f1d1d",
+                  padding: "10px 14px",
+                  fontSize: "13px",
+                  lineHeight: 1.5,
+                  color: "#92400E",
                   marginBottom: "16px",
+                  fontWeight: "600",
                 }}
               >
-                <p style={{ margin: "0 0 8px", fontWeight: "800" }}>
-                  Earlier payment attempt remains unresolved
-                </p>
-                <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
-                  An earlier payment attempt
-                  {savedAttempt?.orderReference
-                    ? ` (${savedAttempt.orderReference})`
-                    : ""}{" "}
-                  is still open, and your current cart differs from that attempt.
-                  Restore those items to finish it, or start fresh with your current cart.
-                </p>
-                {attemptRestoreState.error && (
-                  <p
-                    style={{
-                      margin: "0 0 10px",
-                      padding: "8px 10px",
-                      background: "#fff",
-                      border: "1px solid #FECACA",
-                      borderRadius: "6px",
-                      color: "#991b1b",
-                      fontWeight: "700",
-                    }}
-                  >
-                    {attemptRestoreState.error}
-                  </p>
-                )}
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {earlierAttemptCheck.message}
+                <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
                   <button
                     type="button"
-                    onClick={handleRestoreAttemptItems}
-                    disabled={attemptRestoreState.restoring}
+                    onClick={settleEarlierAttempt}
                     style={{
-                      padding: "8px 12px",
-                      background: "#111",
-                      color: "#FEE12B",
+                      padding: 0,
+                      background: "none",
                       border: "none",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: "800",
-                      cursor: attemptRestoreState.restoring ? "not-allowed" : "pointer",
-                      fontFamily: "'DM Sans', sans-serif",
-                    }}
-                  >
-                    {attemptRestoreState.restoring
-                      ? "Restoring Items..."
-                      : "Restore Original Attempt Items"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleStartFresh}
-                    disabled={attemptRestoreState.reconciling}
-                    style={{
-                      padding: "8px 12px",
-                      background: "#FEE12B",
                       color: "#111",
-                      border: "none",
-                      borderRadius: "6px",
-                      fontSize: "12px",
+                      font: "inherit",
                       fontWeight: "800",
-                      cursor: attemptRestoreState.reconciling ? "not-allowed" : "pointer",
-                      fontFamily: "'DM Sans', sans-serif",
+                      textDecoration: "underline",
+                      cursor: "pointer",
                     }}
                   >
-                    {attemptRestoreState.reconciling ? "Checking..." : "Start fresh with my current cart"}
+                    Check again
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleCheckAttemptStatus}
-                    disabled={attemptRestoreState.reconciling}
-                    style={{
-                      padding: "8px 10px",
-                      background: "#fff",
-                      color: "#333",
-                      border: "1px solid #d1d5db",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: "700",
-                      cursor: attemptRestoreState.reconciling ? "not-allowed" : "pointer",
-                      fontFamily: "'DM Sans', sans-serif",
-                    }}
-                  >
-                    {attemptRestoreState.reconciling
-                      ? "Checking..."
-                      : "Check Payment Status"}
-                  </button>
-                  <Link
-                    href="/orders"
-                    style={{
-                      padding: "8px 10px",
-                      background: "#fff",
-                      color: "#111",
-                      border: "1px solid #d1d5db",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: "700",
-                      textDecoration: "none",
-                    }}
-                  >
+                  <Link href="/orders" style={{ color: "#111", fontWeight: "800" }}>
                     My Orders
                   </Link>
                 </div>
@@ -3181,6 +3054,7 @@ export default function Checkout() {
                 lookupStatus === "not_found" ||
                 otherTabBusy ||
                 unresolvedCartMismatch ||
+                earlierAttemptCheck.checking ||
                 (paymentMode === "cod" && codAdvance > 0 && !codConfirmed)
               }
               style={{
@@ -3199,6 +3073,7 @@ export default function Checkout() {
                   lookupStatus === "not_found" ||
                   otherTabBusy ||
                   unresolvedCartMismatch ||
+                  earlierAttemptCheck.checking ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -3211,6 +3086,7 @@ export default function Checkout() {
                   lookupStatus === "not_found" ||
                   otherTabBusy ||
                   unresolvedCartMismatch ||
+                  earlierAttemptCheck.checking ||
                   (paymentMode === "cod" &&
                     codAdvance > 0 &&
                     !codConfirmed)
@@ -3228,8 +3104,10 @@ export default function Checkout() {
             >
               {loading
                 ? "Processing..."
-                : unresolvedCartMismatch
-                ? "Restore Attempt Items First"
+                : unresolvedCartMismatch || earlierAttemptCheck.checking
+                ? earlierAttemptCheck.message
+                  ? "Earlier Payment Needs Attention"
+                  : "Checking..."
                 : pinStateMismatch.mismatch
                 ? "Fix PIN / State Mismatch First"
                 : !quoteIsCurrent
