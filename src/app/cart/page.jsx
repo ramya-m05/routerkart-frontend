@@ -95,7 +95,7 @@ export default function Cart() {
           display: "flex",
           flexDirection: isMobile ? "column" : "row",
           gap: isMobile ? "20px" : "32px",
-          alignItems: "flex-start",
+          alignItems: isMobile ? "stretch" : "flex-start",
         }}
       >
         {cart.length === 0 ? (
@@ -203,9 +203,11 @@ export default function Cart() {
                         fontSize: isMobile ? "14px" : "15px",
                         color: "#111",
                         margin: "0 0 3px",
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
                         overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        overflowWrap: "anywhere",
                         letterSpacing: "-0.2px",
                       }}
                     >

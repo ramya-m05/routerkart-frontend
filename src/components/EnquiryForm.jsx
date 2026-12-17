@@ -166,7 +166,7 @@ export default function EnquiryForm({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: isMobile ? "1fr" : "1fr 1.35fr",
+          gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "1fr 1.35fr",
           gap: isMobile ? "24px" : "40px",
           alignItems: "start",
         }}
@@ -265,7 +265,7 @@ export default function EnquiryForm({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+              gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
               gap: "12px",
               marginBottom: "12px",
             }}
@@ -304,7 +304,7 @@ export default function EnquiryForm({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+              gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
               gap: "12px",
               marginBottom: "12px",
             }}
@@ -344,7 +344,7 @@ export default function EnquiryForm({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+              gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
               gap: "12px",
               marginBottom: "12px",
             }}

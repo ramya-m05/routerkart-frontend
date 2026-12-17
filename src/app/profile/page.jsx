@@ -149,10 +149,8 @@ function AddressModal({ existing, onSave, onClose }) {
         inset: 0,
         background: "rgba(0,0,0,0.5)",
         display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         zIndex: 9999,
-        padding: "20px",
+        padding: "clamp(12px, 3vw, 20px)",
         overflowY: "auto",
       }}
     >
@@ -160,9 +158,11 @@ function AddressModal({ existing, onSave, onClose }) {
         style={{
           background: "white",
           borderRadius: "16px",
-          padding: "28px",
+          padding: "clamp(18px, 4vw, 28px)",
           width: "100%",
           maxWidth: "520px",
+          // Centres the form, but keeps its top reachable when it is taller than the screen
+          margin: "auto",
           boxShadow: "0 24px 80px rgba(0,0,0,0.3)",
         }}
       >
@@ -234,7 +234,7 @@ function AddressModal({ existing, onSave, onClose }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))",
             gap: "12px",
             marginBottom: "12px",
           }}
@@ -269,7 +269,7 @@ function AddressModal({ existing, onSave, onClose }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))",
             gap: "12px",
             marginBottom: "12px",
           }}
@@ -314,7 +314,7 @@ function AddressModal({ existing, onSave, onClose }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
             gap: "12px",
             marginBottom: "12px",
           }}
@@ -365,7 +365,7 @@ function AddressModal({ existing, onSave, onClose }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))",
             gap: "12px",
             marginBottom: "16px",
           }}
@@ -795,7 +795,7 @@ export default function Profile() {
           display: "flex",
           flexDirection: isMobile ? "column" : "row",
           gap: "20px",
-          alignItems: "flex-start",
+          alignItems: isMobile ? "stretch" : "flex-start",
         }}
       >
         {/* SIDEBAR */}
@@ -845,7 +845,7 @@ export default function Profile() {
             >
               {user?.name}
             </h3>
-            <p style={{ color: "#aaa", fontSize: "12px", margin: "0 0 12px" }}>
+            <p style={{ color: "#aaa", fontSize: "12px", margin: "0 0 12px", overflowWrap: "anywhere" }}>
               {user?.email}
             </p>
             {user?.role === "admin" && (
@@ -1090,7 +1090,7 @@ export default function Profile() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+                gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
                 gap: "18px",
               }}
             >
@@ -1162,6 +1162,8 @@ export default function Profile() {
                   <div
                     style={{
                       flex: 1,
+                      minWidth: 0,
+                      overflowWrap: "anywhere",
                       padding: "11px 14px",
                       background: "#f9f9f9",
                       border: "2px solid #eee",

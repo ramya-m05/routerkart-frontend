@@ -393,6 +393,7 @@ export default function AdminLeadsPanel({
                     }
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       padding: "7px 10px",
                       border: "1px solid #e5e5e5",
                       borderRadius: "6px",
@@ -405,6 +406,7 @@ export default function AdminLeadsPanel({
                     disabled={isBusy}
                     style={{
                       padding: "7px 12px",
+                      whiteSpace: "nowrap",
                       borderRadius: "6px",
                       border: "none",
                       background: "#111",

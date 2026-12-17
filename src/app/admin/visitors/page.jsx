@@ -223,13 +223,13 @@ export default function AdminSiteVisitors() {
           <Dropdown ariaLabel="List" value={view} options={VIEWS} onChange={(next) => { setView(next); setPage(1); }} style={{ width: "185px" }} />
           <form
             onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); setPage(1); }}
-            style={{ display: "flex", gap: "6px", flex: 1, minWidth: "220px" }}
+            style={{ display: "flex", gap: "6px", flex: "1 1 220px", minWidth: 0 }}
           >
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search page, city, state, referrer, ISP or IP"
-              style={{ ...styles.select, flex: 1 }}
+              style={{ ...styles.select, flex: 1, minWidth: 0 }}
             />
             <button type="submit" style={styles.darkButton}>Search</button>
           </form>

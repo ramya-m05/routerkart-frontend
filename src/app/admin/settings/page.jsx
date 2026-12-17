@@ -348,7 +348,7 @@ export default function AdminShippingSettings() {
         </div>
 
         <form onSubmit={handleSave}>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "24px" }}>
             {/* A. SHIPPING CONFIGURATION */}
             <div
               style={{
@@ -375,7 +375,7 @@ export default function AdminShippingSettings() {
                 <span style={{ fontSize: "11px", color: "#888" }}>Must match exact warehouse registered in your Delhivery One portal</span>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "14px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px", marginBottom: "14px" }}>
                 <div>
                   <label style={lbl}>Origin Pincode *</label>
                   <input
@@ -518,7 +518,7 @@ export default function AdminShippingSettings() {
             Test live quotation calculations against your Delhivery account for any destination PIN and total packed parcel weight.
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)", gap: "12px", marginBottom: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(4, minmax(0, 1fr))", gap: "12px", marginBottom: "16px" }}>
             <div>
               <label style={lbl}>Test Dest. PIN</label>
               <input
@@ -563,7 +563,7 @@ export default function AdminShippingSettings() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: "12px", marginBottom: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "12px", marginBottom: "16px" }}>
             <div>
               <label style={lbl}>Package Length (cm)</label>
               <input
@@ -619,7 +619,7 @@ export default function AdminShippingSettings() {
               <h3 style={{ fontSize: "14px", fontWeight: "900", color: "#111", margin: "0 0 12px" }}>
                 Quotation Breakdown Reconciled:
               </h3>
-              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "12px" }}>
                 <div style={{ background: "white", padding: "12px", borderRadius: "8px", border: "1px solid #eee" }}>
                   <span style={{ fontSize: "11px", color: "#666", fontWeight: "700" }}>Delhivery Quoted Shipping</span>
                   <p style={{ fontSize: "18px", fontWeight: "900", color: "#111", margin: "4px 0 0" }}>
@@ -641,7 +641,7 @@ export default function AdminShippingSettings() {
               </div>
 
               {simMode === "cod" && (
-                <div style={{ marginTop: "12px", display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: "12px" }}>
+                <div style={{ marginTop: "12px", display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "12px" }}>
                   <div style={{ background: "white", padding: "12px", borderRadius: "8px", border: "1px solid #eee" }}>
                     <span style={{ fontSize: "11px", color: "#666", fontWeight: "700" }}>COD Charge (Customer)</span>
                     <p style={{ fontSize: "18px", fontWeight: "900", color: "#cc8800", margin: "4px 0 0" }}>

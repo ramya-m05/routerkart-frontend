@@ -252,7 +252,7 @@ export default function StoreClient({ initialProducts = [] }) {
             style={{
               display: "grid",
               gridTemplateColumns: isMobile
-                ? "1fr 1fr"
+                ? "repeat(2, minmax(0, 1fr))"
                 : "repeat(auto-fill, minmax(240px, 1fr))",
               gap: "16px",
             }}
@@ -297,7 +297,7 @@ export default function StoreClient({ initialProducts = [] }) {
             style={{
               display: "grid",
               gridTemplateColumns: isMobile
-                ? "1fr 1fr"
+                ? "repeat(2, minmax(0, 1fr))"
                 : "repeat(auto-fill, minmax(240px, 1fr))",
               gap: isMobile ? "12px" : "20px",
             }}
@@ -438,9 +438,13 @@ export default function StoreClient({ initialProducts = [] }) {
                         fontWeight: "700",
                         color: "#111",
                         lineHeight: "1.35",
+                        // Two lines, so similar products can be told apart on a phone
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
                         overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        overflowWrap: "anywhere",
+                        minHeight: "2.7em",
                       }}
                     >
                       <Link

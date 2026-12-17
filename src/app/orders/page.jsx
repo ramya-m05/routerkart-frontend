@@ -36,7 +36,7 @@ const STATUS_STYLE = {
 const styles = {
   header: {
     background: "#111",
-    padding: "44px 40px 32px",
+    padding: "clamp(28px, 4vw, 44px) clamp(16px, 4vw, 40px) clamp(22px, 3vw, 32px)",
     borderBottom: "4px solid #FEE12B",
   },
   headerInner: { maxWidth: "900px", margin: "0 auto" },
@@ -49,7 +49,7 @@ const styles = {
     margin: "0 0 6px",
     lineHeight: 1,
   },
-  content: { maxWidth: "900px", margin: "0 auto", padding: "40px" },
+  content: { maxWidth: "900px", margin: "0 auto", padding: "clamp(20px, 4vw, 40px) clamp(16px, 4vw, 40px)" },
   empty: { textAlign: "center", padding: "80px 20px" },
   shopBtn: {
     display: "inline-block",
@@ -299,6 +299,7 @@ export default function Orders() {
                 <div key={order._id} style={styles.orderCard}>
                   {/* HEADER ROW */}
                   <div
+                    className="rk-order-row"
                     style={styles.orderHeader}
                     onClick={() =>
                       setExpandedId(isExpanded ? null : order._id)
@@ -371,7 +372,7 @@ export default function Orders() {
                       )}
                     </div>
 
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
+                    <div className="rk-order-total">
                       <p style={styles.orderTotal}>
                         ₹{order.totalAmount?.toLocaleString()}
                       </p>

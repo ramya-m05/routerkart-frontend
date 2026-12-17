@@ -15,7 +15,7 @@ const styles = {
   // ── Hero ──────────────────────────────────────────────
   hero: {
     background: "#111",
-    padding: "40px 40px 48px",
+    padding: "clamp(28px, 4vw, 40px) clamp(16px, 4vw, 40px) clamp(28px, 4vw, 48px)",
     borderBottom: "3px solid #FEE12B",
   },
   heroBack: {
@@ -32,7 +32,7 @@ const styles = {
     fontFamily: "inherit",
   },
   heroH1: {
-    fontSize: 44,
+    fontSize: "clamp(32px, 5vw, 44px)",
     fontWeight: 700,
     color: "#fff",
     lineHeight: 1.1,
@@ -41,12 +41,12 @@ const styles = {
   heroSub: { fontSize: 15, color: "#888" },
 
   // ── Body ──────────────────────────────────────────────
-  body: { padding: "48px 40px", maxWidth: 900, margin: "0 auto" },
+  body: { padding: "clamp(24px, 5vw, 48px) clamp(16px, 4vw, 40px)", maxWidth: 900, margin: "0 auto" },
 
   // ── Info Cards ────────────────────────────────────────
   cardsGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, 1fr)",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
     gap: 16,
     marginBottom: 32,
   },
@@ -90,6 +90,7 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 16,
     marginBottom: 32,
   },

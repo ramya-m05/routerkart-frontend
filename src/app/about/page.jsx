@@ -32,7 +32,7 @@ function About() {
 
         {/* WHAT WE OFFER */}
         <Section title="What We Offer">
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "14px", marginTop: "4px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "14px", marginTop: "4px" }}>
             {[
               { icon: Router, label: "Routers & Modems", desc: "GPON, Wi-Fi 6, dual-band, and enterprise routers from leading brands." },
               { icon: Cable, label: "Fiber Cables", desc: "UPC/APC patch cords, armoured cables, and pigtails." },
@@ -75,7 +75,7 @@ function About() {
         {/* CONTACT */}
         <Section title="Get in Touch">
           <p>Have questions, bulk order enquiries, or partnership proposals? We&apos;d love to hear from you.</p>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: "12px", marginTop: "8px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "12px", marginTop: "8px" }}>
             {[
               { label: "Email", value: "admin@routerkart.in" },
               { label: "WhatsApp", value: "+91 80739 19667" },

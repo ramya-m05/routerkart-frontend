@@ -128,7 +128,7 @@ function TermsAndConditions() {
           </Section>
 
           <Section title="Refund Timeline">
-            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px", marginTop: "4px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "12px", marginTop: "4px" }}>
               {[
                 { step: "1", label: "Request raised", time: "Within 7 days of delivery" },
                 { step: "2", label: "Review & approval", time: "1–2 business days" },

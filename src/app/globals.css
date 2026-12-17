@@ -76,3 +76,38 @@ input, textarea, select {
   outline: 2px solid #111;
   outline-offset: 2px;
 }
+
+/* My Orders: on a phone the amount moves to its own line, so the order details keep their width */
+.rk-order-total {
+  flex-shrink: 0;
+  text-align: right;
+}
+.rk-admin-amount {
+  min-width: 100px;
+  text-align: right;
+}
+
+@media (max-width: 767px) {
+  .rk-admin-amount {
+    text-align: left;
+  }
+  .rk-order-row {
+    flex-wrap: wrap;
+  }
+  .rk-order-total {
+    order: 1;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+  }
+
+  /* iPhones zoom the whole page in when a focused field's text is under 16px */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

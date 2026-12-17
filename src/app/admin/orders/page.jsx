@@ -279,7 +279,7 @@ export default function AdminOrders() {
                   </div>
 
                   {/* AMOUNT */}
-                  <div style={{ minWidth: "100px", textAlign: "right" }}>
+                  <div className="rk-admin-amount">
                     <p style={styles.amount}>₹{order.totalAmount?.toLocaleString() || "—"}</p>
                     <span
                       style={{
@@ -475,15 +475,15 @@ export default function AdminOrders() {
 }
 
 const styles = {
-  header:       { background: "#111", padding: "44px 40px 32px", borderBottom: "4px solid #FEE12B" },
+  header:       { background: "#111", padding: "clamp(28px, 4vw, 44px) clamp(16px, 4vw, 40px) clamp(22px, 3vw, 32px)", borderBottom: "4px solid #FEE12B" },
   headerInner:  { maxWidth: "1400px", margin: "0 auto" },
-  headerTop:    { display: "flex", justifyContent: "space-between", alignItems: "flex-end" },
+  headerTop:    { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "14px" },
   headerTag:    { fontSize: "10px", fontWeight: "700", letterSpacing: "3px", textTransform: "uppercase", color: "#FEE12B", marginBottom: "8px" },
   headerTitle:  { color: "white", fontSize: "clamp(28px, 4vw, 48px)", fontWeight: "900", letterSpacing: "-1px", margin: 0, lineHeight: 1 },
   backBtn:      { padding: "10px 18px", background: "rgba(255,255,255,0.08)", color: "white", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "8px", cursor: "pointer", fontSize: "13px", fontWeight: "700", fontFamily: "'DM Sans', sans-serif", textDecoration: "none", display: "inline-block" },
-  inner:        { maxWidth: "1400px", margin: "0 auto", padding: "32px 40px" },
-  statsGrid:    { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", marginBottom: "28px" },
-  statCard:     { background: "white", borderRadius: "10px", padding: "18px", display: "flex", alignItems: "center", gap: "14px", border: "1px solid #ececec", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
+  inner:        { maxWidth: "1400px", margin: "0 auto", padding: "clamp(18px, 3vw, 32px) clamp(16px, 3vw, 40px)" },
+  statsGrid:    { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "clamp(10px, 1.2vw, 16px)", marginBottom: "clamp(18px, 2vw, 28px)" },
+  statCard:     { background: "white", borderRadius: "10px", padding: "clamp(13px, 1.3vw, 18px)", display: "flex", alignItems: "center", gap: "clamp(10px, 1vw, 14px)", border: "1px solid #ececec", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
   statVal:      { fontWeight: "900", fontSize: "20px", margin: "0 0 2px", letterSpacing: "-0.5px" },
   statLabel:    { fontSize: "11px", color: "#aaa", margin: 0, fontWeight: "600" },
   toolbar:      { display: "flex", gap: "12px", alignItems: "center", marginBottom: "20px", flexWrap: "wrap" },
@@ -493,7 +493,7 @@ const styles = {
   resultCount:  { fontSize: "12px", color: "#aaa", fontWeight: "700", whiteSpace: "nowrap" },
   ordersList:   { display: "flex", flexDirection: "column", gap: "12px" },
   orderCard:    { background: "white", borderRadius: "12px", border: "1px solid #ececec", overflow: "hidden", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
-  orderRow:     { display: "flex", alignItems: "center", gap: "20px", padding: "18px 24px", flexWrap: "wrap" },
+  orderRow:     { display: "flex", alignItems: "center", gap: "clamp(12px, 1.5vw, 20px)", padding: "18px clamp(16px, 2vw, 24px)", flexWrap: "wrap" },
   orderId:      { fontWeight: "900", fontSize: "14px", color: "#111", margin: "0 0 3px", fontFamily: "monospace", letterSpacing: "1px" },
   orderDate:    { fontSize: "11px", color: "#aaa", margin: 0, fontWeight: "600" },
   userName:     { fontWeight: "700", fontSize: "14px", color: "#111", margin: "0 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },

@@ -13,7 +13,7 @@ import { productPath } from "../../utils/seo";
 const styles = {
   header: {
     background: "#111",
-    padding: "44px 40px 32px",
+    padding: "clamp(28px, 4vw, 44px) clamp(16px, 4vw, 40px) clamp(22px, 3vw, 32px)",
     borderBottom: "4px solid #FEE12B",
   },
   headerInner: { maxWidth: "1280px", margin: "0 auto" },
@@ -26,7 +26,7 @@ const styles = {
     margin: "0 0 6px",
     lineHeight: 1,
   },
-  content: { maxWidth: "1280px", margin: "0 auto", padding: "40px" },
+  content: { maxWidth: "1280px", margin: "0 auto", padding: "clamp(20px, 4vw, 40px) clamp(16px, 4vw, 40px)" },
   empty: { textAlign: "center", padding: "80px 20px" },
   emptyTitle: {
     fontWeight: "900",
@@ -59,8 +59,8 @@ const styles = {
   },
   grid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-    gap: "20px",
+    gridTemplateColumns: "repeat(auto-fill, minmax(max(130px, min(220px, 40%)), 1fr))",
+    gap: "clamp(12px, 2vw, 20px)",
   },
   card: {
     background: "white",
@@ -104,9 +104,12 @@ const styles = {
     margin: "0 0 8px",
     lineHeight: 1.3,
     cursor: "pointer",
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
+    minHeight: "2.6em",
   },
   price: {
     fontSize: "18px",

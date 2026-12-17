@@ -2338,7 +2338,7 @@ export default function ProductDetails({
               style={{
                 display: "grid",
                 gridTemplateColumns: isMobile
-                  ? "1fr 1fr"
+                  ? "repeat(2, minmax(0, 1fr))"
                   : "repeat(auto-fill, minmax(185px, 1fr))",
                 gap: isMobile ? "12px" : "14px",
               }}
