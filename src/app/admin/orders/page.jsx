@@ -11,6 +11,7 @@ import Dropdown from "../../../components/Dropdown";
 import { FilterMenu } from "../../../components/Filters";
 import { ORDER_SORTS, defaultFilters, matchesOrderFilters, orderFilters, sortOrders } from "../../../utils/listFilters";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
+import { isSale } from "../../../utils/salesAnalytics";
 import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
 const STATUS_CONFIG = {
@@ -117,8 +118,9 @@ export default function AdminOrders() {
   // STATS
   const stats = useMemo(() => {
     const total = orders.length;
+    // Same rule as the dashboard's sales chart, so the two figures agree
     const revenue = orders
-      .filter((o) => o.status !== "cancelled")
+      .filter(isSale)
       .reduce((s, o) => s + (o.totalAmount || 0), 0);
     const pending = orders.filter((o) => o.status === "pending").length;
     const delivered = orders.filter((o) => o.status === "delivered").length;
@@ -171,7 +173,7 @@ export default function AdminOrders() {
         <div style={styles.statsGrid}>
           {[
             { label: "Total Orders", value: stats.total, icon: ClipboardList, color: "#111" },
-            { label: "Revenue", value: `₹${stats.revenue?.toLocaleString()}`, icon: IndianRupee, color: "#16a34a" },
+            { label: "Revenue", value: `₹${stats.revenue.toLocaleString("en-IN")}`, icon: IndianRupee, color: "#16a34a" },
             { label: "Pending", value: stats.pending, icon: Clock, color: "#cc8800" },
             { label: "Delivered", value: stats.delivered, icon: CircleCheck, color: "#2563eb" },
             { label: "COD Orders", value: stats.cod, icon: Banknote, color: "#7c3aed" },
