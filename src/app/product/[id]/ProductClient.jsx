@@ -440,7 +440,8 @@ export default function ProductDetails({
   initialAllProducts = [],
 }) {
   const params = useParams();
-  const id = productIdFromParam(params?.id);
+  // The product's link name or ID, as typed in the address bar
+  const routeKey = productIdFromParam(params?.id);
   const router = useRouter();
   const isMobile = useIsMobile();
 
@@ -450,6 +451,8 @@ export default function ProductDetails({
     useContext(WishlistContext);
 
   const [product, setProduct] = useState(initialProduct);
+  // The real product ID, for reviews and purchase checks
+  const id = product?._id ? String(product._id) : "";
   const [allProducts, setAllProducts] = useState(initialAllProducts);
   const [loading, setLoading] = useState(!initialProduct);
   const [error, setError] = useState(null);
@@ -489,7 +492,7 @@ export default function ProductDetails({
 
   /* ── fetch ── */
   useEffect(() => {
-    if (!id) {
+    if (!routeKey) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- guard clause: returning early when product id is missing
       setLoading(false);
       setNotFound(true);
@@ -498,7 +501,7 @@ export default function ProductDetails({
 
     let cancelled = false;
 
-    if (initialProduct && initialProduct._id === id) {
+    if (initialProduct && [initialProduct._id, initialProduct.slug].includes(routeKey)) {
       setLoading(false);
       setNotFound(false);
       setError(null);
@@ -510,7 +513,7 @@ export default function ProductDetails({
       setActiveImg(0);
       setQty(1);
 
-      API.get(`/products/${id}`)
+      API.get(`/products/${routeKey}`)
         .then((res) => {
           if (cancelled) return;
 
@@ -561,7 +564,7 @@ export default function ProductDetails({
     return () => {
       cancelled = true;
     };
-  }, [id, initialProduct, initialAllProducts]);
+  }, [routeKey, initialProduct, initialAllProducts]);
 
   /* ── reviews ── */
   useEffect(() => {

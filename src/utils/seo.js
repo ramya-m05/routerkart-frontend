@@ -29,15 +29,21 @@ export function slugify(text) {
 
 const OBJECT_ID_RE = /([a-f0-9]{24})$/i;
 
-/** /product/tp-link-n300-router-refurbished-6750aa11bb22cc33dd7601939e */
+/**
+ * /product/tp-link-n300-router-refurbished, from the link name the API keeps for each product.
+ * A product the API hasn't named yet falls back to /product/<name>-<id>.
+ */
 export function productPath(product) {
+  if (typeof product?.slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.slug)) {
+    return `/product/${product.slug}`;
+  }
   const id = product?._id ? String(product._id) : "";
   if (!id) return "/store";
   const slug = slugify(product.name);
   return slug ? `/product/${slug}-${id}` : `/product/${id}`;
 }
 
-/** Accepts "/product/<id>" and "/product/<slug>-<id>" params; returns the id or the raw param. */
+/** Accepts "/product/<slug>", "/product/<id>" and "/product/<slug>-<id>"; returns the id, or the link name. */
 export function productIdFromParam(param) {
   const value = decodeURIComponent(String(param || ""));
   const match = value.match(OBJECT_ID_RE);
