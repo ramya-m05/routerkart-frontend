@@ -111,3 +111,145 @@ input, textarea, select {
     font-size: 16px !important;
   }
 }
+
+/* Admin customer list: a table while there is room, one card per customer when there isn't */
+.rk-customers {
+  container-type: inline-size;
+  border-top: 1px solid #eee;
+  font-size: 13px;
+}
+.rk-cust-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) max-content minmax(0, 1.5fr) max-content 56px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f2f2ef;
+}
+.rk-cust-row:not(.rk-cust-head):hover {
+  background: #fafaf8;
+}
+.rk-cust-head {
+  background: #f7f7f5;
+  padding: 10px 14px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #999;
+}
+.rk-cust-head span:last-child,
+.rk-cust-orders {
+  text-align: right;
+}
+.rk-cust-empty {
+  margin: 0;
+  padding: 32px;
+  text-align: center;
+  color: #999;
+  font-size: 14px;
+}
+.rk-cust-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rk-cust-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fee12b;
+  color: #111;
+  font-size: 12px;
+  font-weight: 900;
+}
+.rk-cust-name,
+.rk-cust-email,
+.rk-cust-place {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rk-cust-name {
+  font-weight: 700;
+  color: #111;
+}
+.rk-cust-email {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #666;
+}
+.rk-cust-phone {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #111;
+}
+.rk-cust-from {
+  min-width: 0;
+  color: #555;
+  font-size: 12px;
+}
+.rk-cust-from-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.rk-cust-place {
+  max-width: 100%;
+  color: #777;
+}
+.rk-cust-joined {
+  white-space: nowrap;
+  font-size: 12px;
+  color: #666;
+}
+.rk-cust-orders {
+  font-weight: 800;
+  color: #2563eb;
+}
+.rk-cust-label {
+  display: none;
+}
+
+@container (max-width: 620px) {
+  .rk-cust-head {
+    display: none;
+  }
+  .rk-cust-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who orders"
+      "phone joined"
+      "from from";
+    gap: 10px 16px;
+    padding: 14px 4px;
+  }
+  .rk-cust-who { grid-area: who; }
+  .rk-cust-orders { grid-area: orders; align-self: start; }
+  .rk-cust-phone { grid-area: phone; }
+  .rk-cust-joined { grid-area: joined; text-align: right; }
+  .rk-cust-from { grid-area: from; }
+  .rk-cust-from-inner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .rk-cust-label {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #999;
+  }
+}

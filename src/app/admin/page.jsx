@@ -1194,165 +1194,57 @@ export default function AdminDashboard() {
             <FilterMenu groups={CUSTOMER_FILTERS} values={customerFilters} onChange={setCustomerFilters} />
             </div>
 
-            {/* Table */}
-            <div style={{ overflowX: "auto" }}>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  minWidth: "560px",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      background: "#F7F7F5",
-                      borderBottom: "1px solid #eee",
-                    }}
-                  >
-                    {["Customer", "Email", "Phone", "Came from", "Joined", "Orders"].map(
-                      (col) => (
-                        <th
-                          key={col}
-                          style={{
-                            padding: "10px 14px",
-                            textAlign: "left",
-                            fontSize: "10px",
-                            fontWeight: "800",
-                            letterSpacing: "1.2px",
-                            textTransform: "uppercase",
-                            color: "#aaa",
-                          }}
-                        >
-                          {col}
-                        </th>
-                      )
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCustomers.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          textAlign: "center",
-                          padding: "32px",
-                          color: "#aaa",
-                          fontSize: "14px",
-                        }}
-                      >
-                        {customers.length === 0
-                          ? "Loading customers..."
-                          : "No customers found"}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredCustomers.map((c) => (
-                      <tr
-                        key={c._id}
-                        style={{ borderBottom: "1px solid #f5f5f5" }}
-                        onMouseEnter={(e) =>
-                          (e.currentTarget.style.background = "#FAFAF8")
-                        }
-                        onMouseLeave={(e) =>
-                          (e.currentTarget.style.background = "white")
-                        }
-                      >
-                        <td style={{ padding: "12px 14px" }}>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "10px",
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: "34px",
-                                height: "34px",
-                                borderRadius: "50%",
-                                background: "#FEE12B",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontWeight: "900",
-                                fontSize: "12px",
-                                color: "#111",
-                                flexShrink: 0,
-                              }}
-                            >
-                              {initials(c.name)}
-                            </div>
-                            <span
-                              style={{
-                                fontWeight: "700",
-                                fontSize: "13px",
-                                color: "#111",
-                              }}
-                            >
-                              {c.name}
+            {/* List: a table on wide screens, one card per customer on narrow ones (see globals.css) */}
+            <div className="rk-customers" role="table" aria-label="Customers">
+              <div className="rk-cust-row rk-cust-head" role="row">
+                {["Customer", "Phone", "Came from", "Joined", "Orders"].map((col) => (
+                  <span key={col} role="columnheader">{col}</span>
+                ))}
+              </div>
+              {filteredCustomers.length === 0 ? (
+                <p className="rk-cust-empty">
+                  {customers.length === 0 ? "Loading customers..." : "No customers found"}
+                </p>
+              ) : (
+                filteredCustomers.map((c) => (
+                  <div key={c._id} className="rk-cust-row" role="row">
+                    <div className="rk-cust-who" role="cell">
+                      <span className="rk-cust-avatar" aria-hidden="true">{initials(c.name)}</span>
+                      <span style={{ minWidth: 0 }}>
+                        <span className="rk-cust-name">{c.name}</span>
+                        <span className="rk-cust-email" title={c.email}>{c.email}</span>
+                      </span>
+                    </div>
+                    <div className="rk-cust-phone" role="cell">
+                      <span className="rk-cust-label">Phone</span>
+                      {c.phone ? `+91 ${c.phone}` : <span style={{ color: "#bbb", fontWeight: 400 }}>—</span>}
+                    </div>
+                    <div className="rk-cust-from" role="cell">
+                      <span className="rk-cust-label">Came from</span>
+                      {c.attribution ? (
+                        <span className="rk-cust-from-inner">
+                          <SourceBadge source={c.attribution.source} />
+                          {(c.attribution.city || c.attribution.state) && (
+                            <span className="rk-cust-place">
+                              {[c.attribution.city, c.attribution.state].filter(Boolean).join(", ")}
                             </span>
-                          </div>
-                        </td>
-                        <td
-                          style={{
-                            padding: "12px 14px",
-                            fontSize: "13px",
-                            color: "#555",
-                          }}
-                        >
-                          {c.email}
-                        </td>
-                        <td
-                          style={{
-                            padding: "12px 14px",
-                            fontSize: "13px",
-                            color: c.phone ? "#111" : "#ccc",
-                            fontWeight: c.phone ? "600" : "400",
-                          }}
-                        >
-                          {c.phone ? `+91 ${c.phone}` : "—"}
-                        </td>
-                        <td style={{ padding: "12px 14px", fontSize: "12px", color: "#555" }}>
-                          {c.attribution ? (
-                            <>
-                              <SourceBadge source={c.attribution.source} />
-                              {(c.attribution.city || c.attribution.state) && (
-                                <div style={{ marginTop: "3px", color: "#888" }}>
-                                  {[c.attribution.city, c.attribution.state].filter(Boolean).join(", ")}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <span style={{ color: "#ccc" }}>—</span>
                           )}
-                        </td>
-                        <td
-                          style={{
-                            padding: "12px 14px",
-                            fontSize: "12px",
-                            color: "#888",
-                          }}
-                        >
-                          {formatDate(c.createdAt)}
-                        </td>
-                        <td style={{ padding: "12px 14px" }}>
-                          <span
-                            style={{
-                              fontWeight: "800",
-                              fontSize: "13px",
-                              color: "#2563eb",
-                            }}
-                          >
-                            {c.orderCount || 0}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                        </span>
+                      ) : (
+                        <span style={{ color: "#bbb" }}>—</span>
+                      )}
+                    </div>
+                    <div className="rk-cust-joined" role="cell">
+                      <span className="rk-cust-label">Joined</span>
+                      {formatDate(c.createdAt)}
+                    </div>
+                    <div className="rk-cust-orders" role="cell">
+                      <span className="rk-cust-label">Orders</span>
+                      {c.orderCount || 0}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
