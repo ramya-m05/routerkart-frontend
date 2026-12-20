@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { axisTicks, changePercent, isSale, summariseSales } from "../src/utils/salesAnalytics.js";
+import { axisTicks, changePercent, customRange, isSale, summariseSales } from "../src/utils/salesAnalytics.js";
 
 const now = new Date(2026, 11, 16, 15, 0);
 const order = (daysAgo, totalAmount, over = {}) => ({
@@ -57,4 +57,37 @@ test("axis ticks are round, whole and reach the largest value", () => {
   assert.deepEqual(axisTicks(3), [0, 1, 2, 3]);
   assert.deepEqual(axisTicks(17450), [0, 5000, 10000, 15000, 20000]);
   for (const max of [1, 7, 99, 1000, 105520]) assert.ok(axisTicks(max).at(-1) >= max);
+});
+
+test("custom dates: in either order, never past today, with the matching earlier period", () => {
+  const orders = [order(0, 100), order(3, 200), order(5, 400), order(8, 800)];
+  const s = summariseSales(orders, "custom", now, { from: "2026-12-11", to: "2026-12-30" });
+  assert.equal(s.range.days, 6, "ends today");
+  assert.equal(s.range.unit, "day");
+  assert.equal(s.buckets.length, 6);
+  assert.deepEqual(s.totals, { revenue: 700, orders: 3, average: 233 });
+  assert.equal(s.previous.revenue, 800, "the 6 days before");
+  assert.deepEqual(summariseSales(orders, "custom", now, { from: "2026-12-16", to: "2026-12-11" }).totals, s.totals);
+});
+
+test("custom dates pick days, weeks or months by length, and buckets stop at the end date", () => {
+  assert.equal(customRange("2026-11-01", "2026-12-16", now).unit, "day");
+  const weeks = summariseSales([], "custom", now, { from: "2026-10-01", to: "2026-12-16" });
+  assert.equal(weeks.range.unit, "week");
+  assert.equal(weeks.buckets.at(-1).end.getTime(), new Date(2026, 11, 17).getTime());
+  const months = summariseSales([], "custom", now, { from: "2026-01-15", to: "2026-12-16" });
+  assert.equal(months.range.unit, "month");
+  assert.equal(months.buckets[0].start.getDate(), 15);
+  assert.equal(months.buckets.length, 12);
+  const orders = Array.from({ length: 300 }, (_, i) => order(i, 1));
+  for (const [from, to] of [["2026-12-16", "2026-12-16"], ["2026-09-03", "2026-12-16"], ["2026-01-15", "2026-12-16"]]) {
+    const s = summariseSales(orders, "custom", now, { from, to });
+    assert.equal(s.buckets.reduce((sum, b) => sum + b.orders, 0), s.totals.orders, from);
+  }
+});
+
+test("custom dates that can't be used explain why", () => {
+  assert.match(summariseSales([], "custom", now, { from: "", to: "2026-12-01" }).error, /start date and an end date/);
+  assert.match(summariseSales([], "custom", now, { from: "2026-12-20", to: "2026-12-25" }).error, /future/);
+  assert.match(summariseSales([], "custom", now, { from: "2026-02-30", to: "2026-03-01" }).error, /start date/);
 });

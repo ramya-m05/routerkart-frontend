@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import API from "../services/api";
 import Dropdown from "./Dropdown";
-import { SALES_RANGES, axisTicks, changePercent, summariseSales } from "../utils/salesAnalytics";
+import { SALES_RANGES, axisTicks, changePercent, dayKey, summariseSales } from "../utils/salesAnalytics";
 
 const BAR = "#2563eb";
 const PLOT_HEIGHT = 220;
@@ -163,6 +163,17 @@ export default function SalesAnalytics() {
   const [orders, setOrders] = useState(null);
   const [failed, setFailed] = useState(false);
   const [rangeKey, setRangeKey] = useState("30");
+  const [custom, setCustom] = useState({ from: "", to: "" });
+  const today = dayKey(new Date());
+
+  const chooseRange = (key) => {
+    // Custom starts from the last 30 days, ready to adjust
+    if (key === "custom" && !custom.from && !custom.to) {
+      const now = new Date();
+      setCustom({ from: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), to: dayKey(now) });
+    }
+    setRangeKey(key);
+  };
   const [metric, setMetric] = useState("revenue");
 
   const load = useCallback(() => {
@@ -178,14 +189,17 @@ export default function SalesAnalytics() {
     load();
   }, [load]);
 
-  const summary = useMemo(() => (orders ? summariseSales(orders, rangeKey) : null), [orders, rangeKey]);
+  const summary = useMemo(
+    () => (orders ? summariseSales(orders, rangeKey, new Date(), custom) : null),
+    [orders, rangeKey, custom]
+  );
 
   return (
     <section aria-label="Sales" style={styles.card}>
       <div style={styles.top}>
         <h2 style={styles.title}>Sales</h2>
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-          <Dropdown ariaLabel="Sales period" value={rangeKey} options={RANGE_OPTIONS} onChange={setRangeKey} style={{ width: "165px", padding: "8px 12px" }} />
+          <Dropdown ariaLabel="Sales period" value={rangeKey} options={RANGE_OPTIONS} onChange={chooseRange} style={{ width: "165px", padding: "8px 12px" }} />
           <div role="group" aria-label="Show on chart" style={styles.toggle}>
             {Object.entries(METRICS).map(([key, m]) => (
               <button
@@ -202,7 +216,31 @@ export default function SalesAnalytics() {
         </div>
       </div>
 
-      {!summary ? (
+      {rangeKey === "custom" && (
+        <div style={styles.dates}>
+          {[
+            ["from", "From"],
+            ["to", "To"],
+          ].map(([key, text]) => (
+            <label key={key} style={styles.dateLabel}>
+              {text}
+              <input
+                type="date"
+                value={custom[key]}
+                max={today}
+                onChange={(e) => setCustom((prev) => ({ ...prev, [key]: e.target.value }))}
+                style={styles.dateInput}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {summary?.error ? (
+        <p role="alert" style={{ minHeight: "120px", display: "grid", placeItems: "center", margin: 0, color: "#b91c1c", fontSize: "13px", fontWeight: "700" }}>
+          {summary.error}
+        </p>
+      ) : !summary ? (
         <div style={{ minHeight: "320px", display: "grid", placeItems: "center", color: "#666", fontSize: "13px" }}>
           {failed ? (
             <span>
@@ -224,7 +262,7 @@ export default function SalesAnalytics() {
               <div key={t.key}>
                 <p style={styles.tileLabel}>{t.label}</p>
                 <p style={styles.tileValue}>{t.format(summary.totals[t.key])}</p>
-                <Change now={summary.totals[t.key]} before={summary.previous?.[t.key]} period={summary.range.label.replace("Last ", "")} />
+                <Change now={summary.totals[t.key]} before={summary.previous?.[t.key]} period={summary.range.period} />
               </div>
             ))}
           </div>
@@ -235,7 +273,7 @@ export default function SalesAnalytics() {
           {summary.totals.orders === 0 ? (
             <p style={{ color: "#666", fontSize: "13px", padding: "60px 0", textAlign: "center", margin: 0 }}>No sales in this period.</p>
           ) : (
-            <Columns key={`${rangeKey}-${metric}`} buckets={summary.buckets} unit={summary.range.unit} metric={metric} />
+            <Columns key={`${rangeKey}-${custom.from}-${custom.to}-${metric}`} buckets={summary.buckets} unit={summary.range.unit} metric={metric} />
           )}
 
           <p style={styles.note}>
@@ -272,6 +310,9 @@ export default function SalesAnalytics() {
 
 const styles = {
   card: { background: "white", border: "1px solid #ececec", borderRadius: "12px", padding: "clamp(14px, 4vw, 20px)", marginBottom: "20px", boxShadow: "0 2px 10px rgba(0,0,0,0.04)", fontFamily: "'DM Sans', sans-serif" },
+  dates: { display: "flex", flexWrap: "wrap", gap: "10px", margin: "-6px 0 18px" },
+  dateLabel: { display: "grid", gap: "4px", flex: "1 1 140px", maxWidth: "200px", fontSize: "12px", fontWeight: "700", color: "#555" },
+  dateInput: { width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #ddd", borderRadius: "8px", background: "white", color: "#111", fontSize: "13px", fontWeight: "600", fontFamily: "'DM Sans', sans-serif" },
   top: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "18px" },
   title: { margin: 0, fontSize: "18px", fontWeight: "900", color: "#111" },
   toggle: { display: "flex", padding: "3px", border: "1px solid #ddd", borderRadius: "8px" },
