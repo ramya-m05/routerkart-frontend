@@ -1,8 +1,10 @@
 "use client";
 
 // Two-column admin shell: a fixed sidebar on the left, the page on the right.
+// On phones the sidebar becomes a slide-in menu opened from a top bar.
 // The login page and non-admin sessions render without it (each page keeps its own guard).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import API from "../../services/api";
@@ -25,6 +27,28 @@ export default function AdminLayout({ children }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [panel, setPanel] = useState("");
   const [counts, setCounts] = useState({ orders: 0, leads: 0 });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const sideRef = useRef(null);
+
+  const closeMenu = useCallback((returnFocus = false) => {
+    setMenuOpen(false);
+    if (returnFocus) menuButtonRef.current?.focus();
+  }, []);
+
+  // While the phone menu is open: Escape closes it, and the page behind does not scroll
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e) => e.key === "Escape" && closeMenu(true);
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+    sideRef.current?.querySelector("a, button")?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen, closeMenu]);
 
   useEffect(() => {
     const user = getUser();
@@ -63,6 +87,7 @@ export default function AdminLayout({ children }) {
   };
 
   const go = (item) => (e) => {
+    closeMenu();
     // Already on the dashboard: switch section without a reload.
     if (pathname === "/admin" && (item.panel || item.href === "/admin")) {
       e.preventDefault();
@@ -74,6 +99,7 @@ export default function AdminLayout({ children }) {
   };
 
   const logout = () => {
+    closeMenu();
     clearStorageKeepDevice();
     router.push("/admin/login");
   };
@@ -81,7 +107,35 @@ export default function AdminLayout({ children }) {
   return (
     <div className="rk-admin">
       <style>{css}</style>
-      <aside className="rk-side" aria-label="Admin navigation">
+      <div className="rk-topbar">
+        <Link href="/admin" className="rk-side-brand" onClick={go(NAV[0])}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/ROUTERKART_logo2.png" alt="RouterKart" width="132" height="32" />
+          <span>Admin</span>
+        </Link>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="rk-menu-button"
+          aria-label={counts.orders + counts.leads > 0 ? `Menu, ${counts.orders + counts.leads} new` : "Menu"}
+          aria-expanded={menuOpen}
+          aria-controls="rk-admin-menu"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={22} aria-hidden="true" />
+          {counts.orders + counts.leads > 0 && <span className="rk-side-badge">{counts.orders + counts.leads}</span>}
+        </button>
+      </div>
+      <div className={menuOpen ? "rk-scrim rk-scrim-on" : "rk-scrim"} onClick={() => closeMenu(true)} aria-hidden="true" />
+      <aside
+        ref={sideRef}
+        id="rk-admin-menu"
+        className={menuOpen ? "rk-side rk-side-open" : "rk-side"}
+        aria-label="Admin navigation"
+      >
+        <button type="button" className="rk-menu-close" aria-label="Close menu" onClick={() => closeMenu(true)}>
+          <X size={22} aria-hidden="true" />
+        </button>
         <Link href="/admin" className="rk-side-brand" onClick={go(NAV[0])}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/ROUTERKART_logo2.png" alt="RouterKart" width="132" height="32" />
@@ -106,7 +160,7 @@ export default function AdminLayout({ children }) {
           })}
         </nav>
         <div className="rk-side-foot">
-          <Link href="/" className="rk-side-link" target="_blank">
+          <Link href="/" className="rk-side-link" target="_blank" onClick={() => closeMenu()}>
             <span className="rk-side-icon" aria-hidden="true">↗</span>
             <span className="rk-side-label">View store</span>
           </Link>
@@ -137,12 +191,21 @@ const css = `
 .rk-side-foot { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid #f0f0f0; }
 .rk-side-logout { color: #dc2626; }
 .rk-main { flex: 1; min-width: 0; }
+.rk-topbar, .rk-scrim, .rk-menu-close { display: none; }
 @media (max-width: 900px) {
   .rk-admin { flex-direction: column; align-items: stretch; }
-  .rk-side { position: sticky; z-index: 50; height: auto; flex: none; flex-direction: row; align-items: center; padding: 8px 10px; gap: 8px; border-right: 0; border-bottom: 1px solid #ececec; overflow-x: auto; }
-  .rk-side-brand { border: 0; padding: 0 6px 0 0; }
-  .rk-side-brand img { display: none; }
-  .rk-side-nav, .rk-side-foot { flex-direction: row; flex: none; border: 0; padding: 0; }
-  .rk-side-link { width: auto; white-space: nowrap; padding: 8px 12px; font-size: 13px; }
+  .rk-topbar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; background: #fff; border-bottom: 1px solid #ececec; }
+  .rk-topbar .rk-side-brand { border: 0; padding: 0; }
+  .rk-topbar .rk-side-brand img { height: 28px; }
+  .rk-menu-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #e5e5e5; border-radius: 12px; background: #fff; color: #111; cursor: pointer; }
+  .rk-menu-button .rk-side-badge { position: absolute; top: -6px; right: -6px; padding: 1px 6px; }
+  .rk-scrim { display: block; position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .rk-scrim-on { opacity: 1; pointer-events: auto; }
+  .rk-side { position: fixed; top: 0; left: 0; bottom: 0; z-index: 80; width: min(300px, 86vw); height: 100%; padding-top: 14px; border-right: 1px solid #ececec; box-shadow: 0 0 40px rgba(0,0,0,.25); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  .rk-side-open { transform: none; visibility: visible; transition: transform .22s ease; }
+  .rk-menu-close { display: inline-flex; align-self: flex-end; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -4px -2px -8px 0; border: 0; border-radius: 10px; background: none; color: #111; cursor: pointer; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .rk-side, .rk-side-open, .rk-scrim { transition: none; }
 }
 `;

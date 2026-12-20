@@ -1,7 +1,7 @@
 "use client";
 
 // Sales over time for the admin dashboard: totals compared with the period before, and a column chart.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import API from "../services/api";
 import Dropdown from "./Dropdown";
@@ -9,12 +9,16 @@ import { SALES_RANGES, axisTicks, changePercent, summariseSales } from "../utils
 
 const BAR = "#2563eb";
 const PLOT_HEIGHT = 220;
+const LABEL_SPACE = 54; // px each date label needs, so they never touch
 const RANGE_OPTIONS = SALES_RANGES.map((r) => ({ value: r.key, label: r.label }));
 const rupees = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const count = (n) => n.toLocaleString("en-IN");
+// Axis only, to leave the chart room on phones: ₹15K, ₹1.5L. Tooltips and totals stay in full.
+const shortRupees = (n) =>
+  n >= 100000 ? `₹${+(n / 100000).toFixed(2)}L` : n >= 1000 ? `₹${+(n / 1000).toFixed(1)}K` : `₹${n}`;
 const METRICS = {
-  revenue: { label: "Sales", format: rupees },
-  orders: { label: "Orders", format: count },
+  revenue: { label: "Sales", format: rupees, axis: shortRupees },
+  orders: { label: "Orders", format: count, axis: count },
 };
 
 const shortDay = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -44,12 +48,25 @@ function Change({ now, before, period }) {
 
 function Columns({ buckets, unit, metric }) {
   const [active, setActive] = useState(null);
-  const { label, format } = METRICS[metric];
+  const [plotWidth, setPlotWidth] = useState(0);
+  const plotRef = useRef(null);
+  const { label, format, axis } = METRICS[metric];
+
+  // How many date labels fit depends on the chart's width, which changes with the screen
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!plot) return undefined;
+    setPlotWidth(plot.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => setPlotWidth(entry.contentRect.width));
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, []);
   const values = buckets.map((b) => b[metric]);
   const ticks = axisTicks(Math.max(...values));
   const top = ticks[ticks.length - 1];
   const peak = values.indexOf(Math.max(...values));
-  const every = Math.ceil(buckets.length / 6);
+  const fit = Math.max(2, Math.floor((plotWidth || 600) / LABEL_SPACE));
+  const every = Math.ceil(buckets.length / fit);
   const shown = active !== null ? buckets[active] : null;
   const middle = (i) => ((i + 0.5) / buckets.length) * 100;
 
@@ -62,14 +79,14 @@ function Columns({ buckets, unit, metric }) {
 
   return (
     <div style={{ display: "flex", gap: "10px", paddingTop: "26px" }}>
-      <div aria-hidden="true" style={{ position: "relative", height: PLOT_HEIGHT, width: metric === "revenue" ? "62px" : "28px", flexShrink: 0 }}>
+      <div aria-hidden="true" style={{ position: "relative", height: PLOT_HEIGHT, width: metric === "revenue" ? "42px" : "28px", flexShrink: 0 }}>
         {ticks.map((t) => (
           <span key={t} style={{ ...styles.axisText, position: "absolute", right: 0, bottom: `${(t / top) * 100}%`, transform: "translateY(50%)" }}>
-            {format(t)}
+            {axis(t)}
           </span>
         ))}
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div ref={plotRef} style={{ flex: 1, minWidth: 0 }}>
         <div
           role="group"
           tabIndex={0}
@@ -123,13 +140,19 @@ function Columns({ buckets, unit, metric }) {
             </div>
           )}
         </div>
-        <div aria-hidden="true" style={{ display: "flex", height: "22px", paddingTop: "7px" }}>
-          {buckets.map((b, i) => (
-            <span key={b.start.getTime()} style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }}>
-              {/* Counted back from the latest bucket, so the newest date is always named */}
-              {(buckets.length - 1 - i) % every === 0 && <span style={styles.axisText}>{axisName(b, unit)}</span>}
-            </span>
-          ))}
+        <div aria-hidden="true" style={{ position: "relative", height: "22px", marginTop: "7px" }}>
+          {buckets.map((b, i) =>
+            // Counted back from the latest bucket, so the newest date is always named.
+            // Each label sits under its bar, shifted in at the two ends so none hangs outside the chart.
+            (buckets.length - 1 - i) % every === 0 ? (
+              <span
+                key={b.start.getTime()}
+                style={{ ...styles.axisText, position: "absolute", top: 0, left: `${middle(i)}%`, transform: `translateX(-${middle(i)}%)` }}
+              >
+                {axisName(b, unit)}
+              </span>
+            ) : null
+          )}
         </div>
       </div>
     </div>
@@ -248,7 +271,7 @@ export default function SalesAnalytics() {
 }
 
 const styles = {
-  card: { background: "white", border: "1px solid #ececec", borderRadius: "12px", padding: "20px", marginBottom: "20px", boxShadow: "0 2px 10px rgba(0,0,0,0.04)", fontFamily: "'DM Sans', sans-serif" },
+  card: { background: "white", border: "1px solid #ececec", borderRadius: "12px", padding: "clamp(14px, 4vw, 20px)", marginBottom: "20px", boxShadow: "0 2px 10px rgba(0,0,0,0.04)", fontFamily: "'DM Sans', sans-serif" },
   top: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "18px" },
   title: { margin: 0, fontSize: "18px", fontWeight: "900", color: "#111" },
   toggle: { display: "flex", padding: "3px", border: "1px solid #ddd", borderRadius: "8px" },
