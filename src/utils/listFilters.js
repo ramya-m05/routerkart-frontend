@@ -30,6 +30,11 @@ export const CUSTOMER_FILTERS = [
     { value: "with", label: "Has ordered" },
     { value: "without", label: "No orders yet" },
   ] },
+  { key: "email", label: "Email", options: [
+    { value: "all", label: "Any" },
+    { value: "with", label: "Verified" },
+    { value: "without", label: "Not verified" },
+  ] },
   { key: "phone", label: "Phone number", options: [
     { value: "all", label: "Any" },
     { value: "with", label: "Phone added" },
@@ -123,8 +128,9 @@ export const matchesProductFilters = (p, { category, stock }) =>
 const matchesPresence = (present, wanted) =>
   wanted === "with" ? present : wanted === "without" ? !present : true;
 
-export function matchesCustomerFilters(c, { orders, phone, joined }, now = Date.now()) {
+export function matchesCustomerFilters(c, { orders, phone, joined, email }, now = Date.now()) {
   return (
+    matchesPresence(c.emailVerified === true, email) &&
     matchesPresence(num(c.orderCount) > 0, orders) &&
     matchesPresence(Boolean(c.phone), phone) &&
     (!joined || joined === "all" || now - new Date(c.createdAt).getTime() <= Number(joined) * DAY_MS)

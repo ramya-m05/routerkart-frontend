@@ -1213,6 +1213,11 @@ export default function AdminDashboard() {
                       <span style={{ minWidth: 0 }}>
                         <span className="rk-cust-name">{c.name}</span>
                         <span className="rk-cust-email" title={c.email}>{c.email}</span>
+                        {c.role !== "admin" && (
+                          <span className={c.emailVerified ? "rk-cust-verified rk-yes" : "rk-cust-verified"}>
+                            {c.emailVerified ? "Email verified" : "Email not verified"}
+                          </span>
+                        )}
                       </span>
                     </div>
                     <div className="rk-cust-phone" role="cell">

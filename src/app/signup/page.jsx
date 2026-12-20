@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import EmailCodeStep from "../../components/EmailCodeStep";
 import API from "../../services/api";
 import { MIN_PASSWORD_LENGTH } from "../../utils/passwordPolicy";
 import toast from "react-hot-toast";
@@ -89,6 +90,22 @@ export default function Signup() {
     return true;
   };
 
+  // After signup: the emailed code must be entered before the account works
+  const [emailCheck, setEmailCheck] = useState(null);
+
+  const finishSignup = (data) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("token", data.token);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ name: data.name, email: data.email, phone: data.phone || "", role: data.role, emailVerified: true })
+      );
+      localStorage.setItem("userName", data.name);
+    }
+    toast.success("Email verified. Your account is ready.");
+    data.role === "admin" ? router.push("/admin") : router.push(returnTo || "/store");
+  };
+
   const handleSignup = async () => {
     if (!validate()) return;
     setLoading(true);
@@ -101,25 +118,11 @@ export default function Signup() {
         attribution: getLeadAttribution(),
       });
 
-      toast.success("Account created successfully");
-
-      if (typeof window !== "undefined") {
-        localStorage.setItem("token", res.data.token);
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            name: res.data.name,
-            email: res.data.email,
-            phone: res.data.phone || "",
-            role: res.data.role,
-          })
-        );
-        localStorage.setItem("userName", res.data.name);
+      if (res.data.emailVerificationRequired) {
+        setEmailCheck({ challenge: res.data.challenge, emailHint: res.data.emailHint });
+        return;
       }
-
-      res.data.role === "admin"
-        ? router.push("/admin")
-        : router.push(returnTo || "/store");
+      finishSignup(res.data);
     } catch (err) {
       toast.error(err.response?.data?.message || "Signup failed");
     } finally {
@@ -289,6 +292,21 @@ export default function Signup() {
             </div>
           )}
 
+          {emailCheck ? (
+            <EmailCodeStep
+              emailHint={emailCheck.emailHint}
+              intro="Almost done. To finish creating your account, enter the 6-digit code we sent to"
+              submitLabel="Verify and finish"
+              onVerify={async (code) => {
+                const res = await API.post("/auth/verify-email", { challenge: emailCheck.challenge, code });
+                finishSignup(res.data);
+              }}
+              onResend={async () => (await API.post("/auth/verify-email/resend", { challenge: emailCheck.challenge })).data}
+              onCancel={() => setEmailCheck(null)}
+              cancelLabel="Use a different email"
+            />
+          ) : (
+          <>
           <h2
             style={{
               fontSize: "24px",
@@ -640,6 +658,8 @@ export default function Signup() {
           >
             Sign In Instead
           </Link>
+          </>
+          )}
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { Eye, EyeOff } from "lucide-react";
 import AdminCodeStep from "../../components/AdminCodeStep";
+import EmailCodeStep from "../../components/EmailCodeStep";
 import { getAdminDeviceToken } from "../../utils/auth";
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -50,6 +51,8 @@ export default function Login() {
   const [inputErr, setInputErr] = useState("");
   // Set when an admin's password was right and an emailed code is needed
   const [twoFactor, setTwoFactor] = useState(null);
+  // Set when a new account's email isn't verified yet
+  const [emailCheck, setEmailCheck] = useState(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -96,6 +99,11 @@ export default function Login() {
         deviceToken: getAdminDeviceToken(),
       });
 
+      if (res.data.emailVerificationRequired) {
+        setEmailCheck({ challenge: res.data.challenge, emailHint: res.data.emailHint });
+        if (!res.data.codeSent) toast("A code was sent less than a minute ago. Check your inbox.");
+        return;
+      }
       if (res.data.twoFactorRequired) {
         setTwoFactor({ challenge: res.data.challenge, emailHint: res.data.emailHint });
         return;
@@ -120,6 +128,7 @@ export default function Login() {
           email: data.email,
           phone: data.phone || "",
           role: data.role,
+          emailVerified: data.emailVerified,
         })
       );
       localStorage.setItem("userName", data.name);
@@ -311,7 +320,21 @@ export default function Login() {
             </div>
           )}
 
-          {twoFactor ? (
+          {emailCheck ? (
+            <div style={{ marginBottom: "22px" }}>
+              <EmailCodeStep
+                emailHint={emailCheck.emailHint}
+                intro="Your account isn't active until your email is verified. We sent a 6-digit code to"
+                submitLabel="Verify and sign in"
+                onVerify={async (code) => {
+                  const res = await API.post("/auth/verify-email", { challenge: emailCheck.challenge, code });
+                  completeLogin(res.data);
+                }}
+                onResend={async () => (await API.post("/auth/verify-email/resend", { challenge: emailCheck.challenge })).data}
+                onCancel={() => setEmailCheck(null)}
+              />
+            </div>
+          ) : twoFactor ? (
             <div style={{ marginBottom: "22px" }}>
               <AdminCodeStep
                 challenge={twoFactor.challenge}

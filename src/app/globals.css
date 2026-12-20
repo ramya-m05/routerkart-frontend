@@ -253,3 +253,18 @@ input, textarea, select {
     color: #999;
   }
 }
+
+.rk-cust-verified {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 800;
+}
+.rk-cust-verified.rk-yes {
+  background: #dcfce7;
+  color: #166534;
+}

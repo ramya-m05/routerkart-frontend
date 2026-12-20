@@ -517,6 +517,12 @@ export default function Profile() {
   const isMobile = useIsMobile();
 
   const [user, setUser] = useState(null);
+  // The verify-email reminder reports success here
+  useEffect(() => {
+    const onVerified = () => setUser((u) => (u ? { ...u, emailVerified: true } : u));
+    window.addEventListener("rk-email-verified", onVerified);
+    return () => window.removeEventListener("rk-email-verified", onVerified);
+  }, []);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -1174,7 +1180,42 @@ export default function Profile() {
                     }}
                   >
                     {user?.email}
+                    {user && user.role !== "admin" && (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          marginLeft: "8px",
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                          fontSize: "11px",
+                          fontWeight: "800",
+                          verticalAlign: "1px",
+                          background: user.emailVerified ? "#DCFCE7" : "#FEF3C7",
+                          color: user.emailVerified ? "#166534" : "#92400E",
+                        }}
+                      >
+                        {user.emailVerified ? "Verified" : "Not verified"}
+                      </span>
+                    )}
                   </div>
+                  {user && user.role !== "admin" && !user.emailVerified && (
+                    <button
+                      onClick={() => window.dispatchEvent(new Event("rk-verify-email"))}
+                      style={{
+                        padding: "10px 14px",
+                        border: "2px solid #FEE12B",
+                        background: "#FEE12B",
+                        borderRadius: "8px",
+                        fontWeight: "800",
+                        fontSize: "12px",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                        fontFamily: "'DM Sans', sans-serif",
+                      }}
+                    >
+                      Verify
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setEmailModal(true);

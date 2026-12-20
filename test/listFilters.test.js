@@ -110,3 +110,10 @@ test("orders: sorting by date and amount leaves the input alone", () => {
   assert.equal(ids(sortOrders(orders, "amount-asc")), "bac");
   assert.equal(ids(orders), "abc");
 });
+
+test("admin customers: verified email filter", () => {
+  const base = { ...defaultFilters(CUSTOMER_FILTERS) };
+  assert.equal(matchesCustomerFilters({ emailVerified: true }, { ...base, email: "with" }), true);
+  assert.equal(matchesCustomerFilters({ emailVerified: false }, { ...base, email: "with" }), false);
+  assert.equal(matchesCustomerFilters({}, { ...base, email: "without" }), true);
+});
