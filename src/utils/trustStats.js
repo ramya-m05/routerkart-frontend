@@ -20,12 +20,13 @@ export function trustStatsText(stats, now = new Date()) {
     : now < yearEnd
       ? "in our first year"
       : `since ${first.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}`;
-  const plus = (n) => `${roundDown(n).toLocaleString("en-IN")}+`;
+  // n and suffix let the banner count up; value is the same figure as text
+  const plus = (n) => ({ n: roundDown(n), suffix: "+", value: `${roundDown(n).toLocaleString("en-IN")}+` });
   return {
     items: [
-      { value: plus(stats.customers), label: "customers" },
-      { value: plus(stats.orders), label: "orders" },
-      ...(Number(stats.states) >= 2 ? [{ value: String(stats.states), label: "states delivered to" }] : []),
+      { ...plus(stats.customers), label: "customers" },
+      { ...plus(stats.orders), label: "orders" },
+      ...(Number(stats.states) >= 2 ? [{ n: Number(stats.states), suffix: "", value: String(stats.states), label: "states delivered to" }] : []),
     ],
     when,
   };
