@@ -60,6 +60,19 @@ async function getProducts() {
   }
 }
 
+/** Live customer and order figures for the banner; nothing is shown if they can't be loaded. */
+async function getStats() {
+  try {
+    const endpoint = API_BASE.endsWith("/api")
+      ? `${API_BASE}/stats/public`
+      : `${API_BASE.replace(/\/$/, "")}/api/stats/public`;
+    const res = await fetch(endpoint, { next: { revalidate: 600 }, signal: AbortSignal.timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 const faqJsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -71,12 +84,12 @@ const faqJsonLd = JSON.stringify({
 }).replace(/</g, "\\u003c");
 
 export default async function Home() {
-  const products = await getProducts();
+  const [products, stats] = await Promise.all([getProducts(), getStats()]);
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd }} />
-      <HomeClient initialProducts={products} />
+      <HomeClient initialProducts={products} stats={stats} />
     </>
   );
 }

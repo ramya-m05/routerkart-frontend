@@ -27,12 +27,14 @@ import {
   Store,
   Truck,
 } from "lucide-react";
+import { trustStatsText } from "../utils/trustStats";
 
 const isGponProduct = (p) => /gpon|xpon|epon|ont\b|onu\b/i.test(`${p.category} ${p.name}`);
 const discountOf = (p) =>
   Number(p.originalPrice) > Number(p.price) ? (Number(p.originalPrice) - Number(p.price)) / Number(p.originalPrice) : 0;
 
-export default function HomeClient({ initialProducts = [] }) {
+export default function HomeClient({ initialProducts = [], stats = null }) {
+  const trust = trustStatsText(stats);
   const [products, setProducts] = useState(() => sortProductsNewestFirst(initialProducts));
   const [isVerifiedAdmin, setIsVerifiedAdmin] = useState(false);
   const isMobile = useIsMobile();
@@ -117,6 +119,21 @@ export default function HomeClient({ initialProducts = [] }) {
             </Reveal>
           ))}
         </section>
+
+        {/* LIVE FIGURES: paying customers and real paid orders only */}
+        {trust && (
+          <section aria-label="RouterKart in numbers" className="rk-stats" style={{ margin: isMobile ? "14px 16px 0" : "18px 40px 0" }}>
+            <div className="rk-stats-row">
+              {trust.items.map((item) => (
+                <p key={item.label} className="rk-stat">
+                  <strong>{item.value}</strong>
+                  <span>{item.label}</span>
+                </p>
+              ))}
+            </div>
+            {trust.when && <p className="rk-stats-when">Trusted by networking buyers across India {trust.when}</p>}
+          </section>
+        )}
 
         {/* CATEGORIES */}
         <section aria-labelledby="rk-cat-title" style={{ padding: isMobile ? "34px 16px 0" : "60px 40px 0" }}>
@@ -308,6 +325,12 @@ const css = `
 .rk-label { font-size:11px; font-weight:800; letter-spacing:2.5px; text-transform:uppercase; color:#999; margin:0 0 6px; }
 .rk-h2 { font-size:clamp(24px, 3vw, 36px); font-weight:900; color:#111; margin:0; letter-spacing:-1px; line-height:1.1; }
 
+.rk-stats { padding:18px 20px; border-radius:16px; background:#111; color:#fff; text-align:center; }
+.rk-stats-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(76px, 1fr)); gap:8px; }
+.rk-stat { margin:0; display:grid; gap:2px; }
+.rk-stat strong { font-size:clamp(24px, 4vw, 34px); font-weight:900; color:#FEE12B; letter-spacing:-0.5px; line-height:1.1; }
+.rk-stat span { font-size:clamp(11px, 3vw, 13px); color:#d4d4d4; font-weight:600; }
+.rk-stats-when { margin:12px 0 0; font-size:13px; color:#a3a3a3; }
 .rk-trust { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
 .rk-trust-item { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:14px; background:#FFFBEA; border:1px solid #FDF0A6; }
 .rk-trust-item strong { display:block; font-size:13px; font-weight:800; color:#111; }
