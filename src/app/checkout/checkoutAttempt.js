@@ -599,6 +599,12 @@ export async function withCheckoutLock(
   }
 }
 
+/** Refused before paying: sold out, or another shopper is paying for the last one. */
+export const STOCK_REFUSAL_CODES = new Set(["INSUFFICIENT_STOCK", "ITEM_ON_HOLD"]);
+
+/** Paid, but the last unit had gone. The attempt stays closed until the shop has refunded it. */
+export const PAID_OUT_OF_STOCK_CODES = new Set(["STOCK_EXHAUSTED_AFTER_PAYMENT", "CAPTURE_RECONCILIATION_REQUIRED"]);
+
 export function checkoutErrorMessage(error) {
   const code = error?.response?.data?.code || error?.code;
   const status = error?.response?.status;
@@ -647,7 +653,11 @@ export function checkoutErrorMessage(error) {
       "Your payment is still being confirmed. Do not pay again; check Orders shortly.",
     CAPTURE_RECONCILIATION_REQUIRED:
       "Your payment was received but the order needs a manual check. Do not pay again; we will contact you.",
+    STOCK_EXHAUSTED_AFTER_PAYMENT:
+      "Your payment went through, but the last one sold to someone else just before it. Please don't pay again. We'll contact you about your refund.",
   };
+  // The API names the product: sold out, or being paid for by someone else right now
+  if (STOCK_REFUSAL_CODES.has(code) && error?.response?.data?.message) return error.response.data.message;
   if (messages[code]) return messages[code];
   if (status === 503) {
     return "Checkout is being recovered. Your attempt is saved; retry with the same key.";

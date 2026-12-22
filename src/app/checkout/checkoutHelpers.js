@@ -53,6 +53,8 @@ export function isPrePaymentAttempt(attempt) {
 export async function requestFreshStart(api, attempt) {
   const { data } = await api.post("/payment/release-attempt", { checkoutAttemptId: attempt.key });
   if (data?.reason === "order_confirmed") return { allowed: true, orderConfirmed: true };
+  // Paid too late for the last unit, and since refunded: free to buy again
+  if (data?.reason === "refunded") return { allowed: true };
   // This browser saw Razorpay report a payment: only a finished order clears that
   if (data?.reason === "paid" || attempt.razorpayPaymentId || attempt.verified) {
     return {

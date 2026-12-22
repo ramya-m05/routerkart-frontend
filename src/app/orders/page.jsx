@@ -7,6 +7,7 @@ import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { Package } from "lucide-react";
 import { FilterMenu } from "../../components/Filters";
+import { needsRefund } from "../../utils/paidOutOfStock";
 import { formatOrderNumber } from "../../utils/orderNumber";
 
 const trackingUrl = (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`;
@@ -359,6 +360,12 @@ export default function Orders() {
                         {order.items?.length !== 1 ? "s" : ""} ·{" "}
                         {formatDate(order.createdAt)}
                       </p>
+                      {needsRefund(order) && (
+                        <p style={{ margin: "6px 0 0", fontSize: "13px", lineHeight: 1.5, color: "#b91c1c", fontWeight: "600" }}>
+                          We received your payment, but this item sold out just before it. Please don&apos;t pay again. We&apos;ll
+                          contact you about your refund.
+                        </p>
+                      )}
                       {shipment && (
                         <a
                           href={trackingUrl(shipment.awb)}

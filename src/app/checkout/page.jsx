@@ -25,6 +25,8 @@ import {
   readCheckoutAttempt,
   recoverActiveCheckoutAttempt,
   reconcileCheckoutOrder,
+  PAID_OUT_OF_STOCK_CODES,
+  STOCK_REFUSAL_CODES,
   requestPaymentIntent,
   runSingleFlight,
   updateCheckoutAttempt,
@@ -1173,6 +1175,17 @@ export default function Checkout() {
                 clearCheckoutAttempt(authenticatedUserId, attemptResult.attempt.key);
                 attemptResult = getOrCreateCheckoutAttempt(authenticatedUserId, snapshot);
               }
+              if (PAID_OUT_OF_STOCK_CODES.has(attemptResult.attempt.lastErrorCode)) {
+                // Charged but sold out: closed until the shop has refunded it, then start again
+                const earlier = attemptResult.attempt;
+                const decision = await requestFreshStart(checkoutAPI, earlier);
+                if (!decision.allowed) {
+                  toast.error(checkoutErrorMessage({ code: earlier.lastErrorCode }));
+                  return;
+                }
+                clearCheckoutAttempt(authenticatedUserId, earlier.key);
+                attemptResult = getOrCreateCheckoutAttempt(authenticatedUserId, snapshot);
+              }
               const { attempt, created } = attemptResult;
               activeAttempt = attempt;
               attemptRef.current = attempt;
@@ -1303,9 +1316,12 @@ export default function Checkout() {
 
               await new Promise((resolve) => {
                 let settled = false;
+                let paid = false;
+                let closeTimer;
                 const finish = (result) => {
                   if (settled) return;
                   settled = true;
+                  clearTimeout(closeTimer);
                   resolve(result);
                 };
                 const options = {
@@ -1328,7 +1344,10 @@ export default function Checkout() {
                   notes: { address: "RouterKart Order" },
                   image: "https://routerkart.in/favicon.png",
                   theme: { color: "#FEE12B" },
+                  // The item is only held for this long, so the window must not outlive the hold
+                  ...(data.payWithinSeconds > 0 && { timeout: data.payWithinSeconds }),
                   handler: async (response) => {
+                    paid = true;
                     try {
                       const withPayment = updateCheckoutAttempt(
                         authenticatedUserId,
@@ -1420,6 +1439,14 @@ export default function Checkout() {
                     );
                   });
                   razorpay.open();
+                  if (data.payWithinSeconds > 0) {
+                    // In case Razorpay closes its window without telling us
+                    closeTimer = setTimeout(() => {
+                      if (settled || paid) return;
+                      toast.error("The time to pay ran out. Press Pay to try again.");
+                      finish({ dismissed: true });
+                    }, (data.payWithinSeconds + 10) * 1000);
+                  }
                 } catch (error) {
                   finish({ error });
                   throw error;
@@ -1447,6 +1474,13 @@ export default function Checkout() {
         console.error("CHECKOUT ERROR:", error?.response?.data || error);
         const code = error?.response?.data?.code || error?.code;
         const responseData = error?.response?.data || {};
+        if (STOCK_REFUSAL_CODES.has(code) && activeAttempt && !activeAttempt.orderId && !activeAttempt.razorpayOrderId) {
+          // Refused before anything was created: keep nothing, so Pay simply works again later
+          clearCheckoutAttempt(authenticatedUserId, activeAttempt.key);
+          reflectAttempt(null);
+          toast.error(checkoutErrorMessage(error), { duration: 8000 });
+          return;
+        }
         if (QUOTE_REJECTION_CODES.has(code)) {
           // Drop the rejected quote so a fresh one is requested and must be re-accepted.
           setShippingQuote(null);

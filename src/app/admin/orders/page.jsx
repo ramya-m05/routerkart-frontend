@@ -12,6 +12,7 @@ import { FilterMenu } from "../../../components/Filters";
 import { ORDER_SORTS, defaultFilters, matchesOrderFilters, orderFilters, sortOrders } from "../../../utils/listFilters";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
 import { isSale } from "../../../utils/salesAnalytics";
+import { needsRefund, paidRupees } from "../../../utils/paidOutOfStock";
 import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
 const STATUS_CONFIG = {
@@ -102,6 +103,22 @@ export default function AdminOrders() {
     fetchOrders();
   }, []);
 
+  // Records a refund already made in Razorpay; it moves no money itself
+  const markRefunded = async (order) => {
+    const amount = `₹${paidRupees(order).toLocaleString("en-IN")}`;
+    if (!window.confirm(`Have you already refunded ${amount} in Razorpay?\n\nThis only closes the order here. It does not send any money.`)) return;
+    setUpdatingId(order._id);
+    try {
+      const { data } = await API.put(`/orders/admin/${order._id}/refunded`);
+      setOrders((prev) => prev.map((o) => (o._id === order._id ? { ...o, ...data } : o)));
+      toast.success("Marked as refunded. The customer can order again.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not mark this order as refunded");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const updateStatus = async (id, status) => {
     setUpdatingId(id);
     try {
@@ -141,6 +158,8 @@ export default function AdminOrders() {
     });
     return sortOrders(matching, sort);
   }, [orders, search, filters, sort]);
+
+  const refundsNeeded = orders.filter(needsRefund);
 
   const formatDate = (d) =>
     d
@@ -187,6 +206,18 @@ export default function AdminOrders() {
             </div>
           ))}
         </div>
+
+        {refundsNeeded.length > 0 && (
+          <div role="alert" style={styles.refundAlert}>
+            <strong>
+              {refundsNeeded.length === 1 ? "1 customer needs a refund" : `${refundsNeeded.length} customers need a refund`}
+            </strong>
+            <span>
+              They paid after the last unit was sold: {refundsNeeded.map((o) => formatOrderNumber(o)).join(", ")}. Refund the payment in
+              Razorpay, then press “Mark as refunded” on the order.
+            </span>
+          </div>
+        )}
 
         {/* TOOLBAR */}
         <div style={styles.toolbar}>
@@ -307,25 +338,31 @@ export default function AdminOrders() {
                         borderRadius: "6px",
                         fontSize: "11px",
                         fontWeight: "800",
-                        background: cfg.bg,
-                        color: cfg.color,
+                        background: needsRefund(order) ? "#FEF2F2" : cfg.bg,
+                        color: needsRefund(order) ? "#b91c1c" : cfg.color,
                         letterSpacing: "0.3px",
                       }}
                     >
-                      {cfg.label}
+                      {needsRefund(order) ? "Paid, out of stock" : cfg.label}
                     </span>
                   </div>
 
                   {/* ACTIONS */}
                   <div style={styles.orderActions}>
-                    <Dropdown
-                      ariaLabel={`Status of order ${formatOrderNumber(order)}`}
-                      value={order.status}
-                      options={STATUS_OPTIONS}
-                      onChange={(status) => updateStatus(order._id, status)}
-                      disabled={isUpdating}
-                      style={styles.statusSelect}
-                    />
+                    {needsRefund(order) ? (
+                      <button type="button" onClick={() => markRefunded(order)} disabled={isUpdating} style={styles.refundBtn}>
+                        Mark as refunded
+                      </button>
+                    ) : (
+                      <Dropdown
+                        ariaLabel={`Status of order ${formatOrderNumber(order)}`}
+                        value={order.status}
+                        options={STATUS_OPTIONS}
+                        onChange={(status) => updateStatus(order._id, status)}
+                        disabled={isUpdating}
+                        style={styles.statusSelect}
+                      />
+                    )}
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : order._id)}
                       style={styles.expandBtn}
@@ -486,6 +523,8 @@ const styles = {
   statCard:     { background: "white", borderRadius: "10px", padding: "clamp(13px, 1.3vw, 18px)", display: "flex", alignItems: "center", gap: "clamp(10px, 1vw, 14px)", border: "1px solid #ececec", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
   statVal:      { fontWeight: "900", fontSize: "20px", margin: "0 0 2px", letterSpacing: "-0.5px" },
   statLabel:    { fontSize: "11px", color: "#aaa", margin: 0, fontWeight: "600" },
+  refundAlert:  { display: "grid", gap: "4px", padding: "14px 18px", marginBottom: "20px", background: "#FEF2F2", border: "1px solid #FCA5A5", borderRadius: "10px", color: "#7F1D1D", fontSize: "13px", lineHeight: 1.5 },
+  refundBtn:    { width: "165px", padding: "9px 12px", border: "none", borderRadius: "8px", background: "#b91c1c", color: "white", fontSize: "12px", fontWeight: "800", cursor: "pointer" },
   toolbar:      { display: "flex", gap: "12px", alignItems: "center", marginBottom: "20px", flexWrap: "wrap" },
   searchBox:    { display: "flex", alignItems: "center", gap: "8px", border: "2px solid #ececec", borderRadius: "8px", padding: "0 14px", background: "white", flex: 1, minWidth: "200px" },
   searchInput:  { border: "none", outline: "none", padding: "11px 0", fontSize: "13px", color: "#111", background: "transparent", flex: 1, fontFamily: "'DM Sans', sans-serif" },
