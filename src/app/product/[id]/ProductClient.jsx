@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useState, useContext, useRef } from "react";
+import { useEffect, useMemo, useState, useContext, useRef } from "react";
 import API from "../../../services/api";
 import Navbar from "../../../components/Navbar";
 import { CartContext } from "../../../context/CartContext";
@@ -12,6 +12,7 @@ import toast from "react-hot-toast";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import ProductFaq from "../../../components/ProductFaq";
 import ProductDescription from "../../../components/ProductDescription";
+import ReviewPhotoPicker from "../../../components/ReviewPhotoPicker";
 import { Frown, MessageCircle, Package, TriangleAlert } from "lucide-react";
 import { categoryHrefForProduct, productIdFromParam, productPath } from "../../../utils/seo";
 
@@ -65,7 +66,7 @@ function Stars({ value, onChange, size = 18, readonly = false }) {
 }
 
 /* ─── Lightbox with pinch-to-zoom style ───── */
-function Lightbox({ images, startIdx, onClose }) {
+function Lightbox({ images, startIdx, onClose, label = "Product" }) {
   const [idx, setIdx] = useState(startIdx);
   const [scale, setScale] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
@@ -296,7 +297,7 @@ function Lightbox({ images, startIdx, onClose }) {
       >
         <img
           src={images[idx]}
-          alt={`${product?.name || "Product"} – photo ${idx + 1}`}
+          alt={`${label} – photo ${idx + 1}`}
           draggable={false}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -461,11 +462,17 @@ export default function ProductDetails({
   const [activeImg, setActiveImg] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
-  const [reviews, setReviews] = useState([]);
+  const [allReviews, setReviews] = useState([]);
+  // What shoppers see and count; the admin's list also shows hidden ones
+  const reviews = useMemo(() => allReviews.filter((r) => !r.hidden), [allReviews]);
   const [hasBought, setHasBought] = useState(false);
   const [checkingBought, setCheckingBought] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
+  const [reviewPhotos, setReviewPhotos] = useState([]);
+  // A review's photos opened large: { images, idx }
+  const [reviewViewer, setReviewViewer] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [userReviewDone, setUserReviewDone] = useState(false);
 
@@ -602,6 +609,31 @@ export default function ProductDetails({
       .finally(() => setCheckingBought(false));
   }, [id, reviews]);
 
+  /* ── admin: can hide reviews; ?review=true (from emails) opens the review form ── */
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the login lives in the browser only
+      setIsAdmin(JSON.parse(localStorage.getItem("user") || "null")?.role === "admin");
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!product || new URLSearchParams(window.location.search).get("review") !== "true") return undefined;
+    const t = setTimeout(() => document.getElementById("write-review")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+    return () => clearTimeout(t);
+  }, [product]);
+
+  const setReviewHidden = async (review, hidden) => {
+    try {
+      await API.patch(`/products/${id}/reviews/${review._id}`, { hidden });
+      setReviews((list) => list.map((r) => (r._id === review._id ? { ...r, hidden } : r)));
+      toast.success(hidden ? "Review hidden from shoppers" : "Review shown again");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not update the review");
+    }
+  };
+
   /* ── submit review ── */
   const handleSubmitReview = async () => {
     if (!reviewComment.trim()) {
@@ -610,18 +642,16 @@ export default function ProductDetails({
     }
     setSubmitting(true);
     try {
-      await API.post(
-        `/products/${id}/review`,
-        { rating: reviewRating, comment: reviewComment.trim() },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
-      );
-      toast.success("Review submitted");
+      const body = new FormData();
+      body.append("rating", String(reviewRating));
+      body.append("comment", reviewComment.trim());
+      reviewPhotos.forEach((p) => body.append("images", p.file));
+      await API.post(`/products/${id}/review`, body, { timeout: 120000 });
+      toast.success("Review submitted. Thank you!");
       setReviewComment("");
       setReviewRating(5);
+      reviewPhotos.forEach((p) => URL.revokeObjectURL(p.url));
+      setReviewPhotos([]);
       setUserReviewDone(true);
       API.get(`/products/${id}/reviews`)
         .then((r) => setReviews(Array.isArray(r.data) ? r.data : []))
@@ -869,12 +899,18 @@ export default function ProductDetails({
     >
       <Navbar setSearch={() => {}} />
 
+      {/* REVIEW PHOTOS, LARGE */}
+      {reviewViewer && (
+        <Lightbox images={reviewViewer.images} startIdx={reviewViewer.idx} onClose={() => setReviewViewer(null)} label="Customer photo" />
+      )}
+
       {/* LIGHTBOX */}
       {lightboxIdx !== null && (
         <Lightbox
           images={images}
           startIdx={lightboxIdx}
           onClose={() => setLightboxIdx(null)}
+          label={product?.name || "Product"}
         />
       )}
 
@@ -1968,7 +2004,7 @@ export default function ProductDetails({
             </div>
           )}
 
-          {reviews.length > 0 && (
+          {(isAdmin ? allReviews : reviews).length > 0 && (
             <div
               style={{
                 display: "flex",
@@ -1977,14 +2013,15 @@ export default function ProductDetails({
                 marginBottom: "24px",
               }}
             >
-              {reviews.map((r, i) => (
+              {(isAdmin ? allReviews : reviews).map((r, i) => (
                 <div
-                  key={i}
+                  key={r._id || i}
                   style={{
                     padding: "14px",
                     background: "#F9F9F7",
                     borderRadius: "10px",
                     border: "1px solid #eee",
+                    opacity: r.hidden ? 0.55 : 1,
                   }}
                 >
                   <div
@@ -2066,6 +2103,34 @@ export default function ProductDetails({
                   >
                     {r.comment}
                   </p>
+                  {Array.isArray(r.images) && r.images.length > 0 && (
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
+                      {r.images.map((src, j) => (
+                        <button
+                          key={src}
+                          type="button"
+                          onClick={() => setReviewViewer({ images: r.images, idx: j })}
+                          aria-label={`Open photo ${j + 1} from ${r.name || "this customer"}`}
+                          style={{ padding: 0, border: "1px solid #e5e5e5", borderRadius: "8px", overflow: "hidden", width: "84px", height: "84px", cursor: "zoom-in", background: "#fff" }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- customer photo hosted on Cloudinary */}
+                          <img src={src} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {isAdmin && r._id && (
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "10px", fontSize: "12px" }}>
+                      {r.hidden && <span style={{ fontWeight: 800, color: "#b91c1c" }}>Hidden from shoppers</span>}
+                      <button
+                        type="button"
+                        onClick={() => setReviewHidden(r, !r.hidden)}
+                        style={{ padding: "5px 10px", border: "1px solid #d4d4d4", borderRadius: "6px", background: "white", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                      >
+                        {r.hidden ? "Show again" : "Hide review"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -2073,7 +2138,9 @@ export default function ProductDetails({
 
           {/* Write review */}
           <div
+            id="write-review"
             style={{
+              scrollMarginTop: "90px",
               borderTop: "2px solid #f0f0f0",
               paddingTop: "20px",
             }}
@@ -2251,6 +2318,7 @@ export default function ProductDetails({
                   onFocus={(e) => (e.target.style.borderColor = "#FEE12B")}
                   onBlur={(e) => (e.target.style.borderColor = "#e5e5e5")}
                 />
+                <ReviewPhotoPicker photos={reviewPhotos} onChange={setReviewPhotos} disabled={submitting} />
                 <button
                   onClick={handleSubmitReview}
                   disabled={submitting || reviewComment.length < 10}
