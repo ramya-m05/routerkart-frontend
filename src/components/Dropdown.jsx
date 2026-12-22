@@ -159,6 +159,7 @@ export default function Dropdown({ value, options, onChange, ariaLabel, placehol
           {selected?.color && <Dot color={selected.color} />}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: selected ? "inherit" : "#777" }}>
             {selected?.label ?? placeholder}
+            {typeof selected?.count === "number" && ` (${selected.count.toLocaleString("en-IN")})`}
           </span>
         </span>
         <ChevronDown
@@ -219,6 +220,11 @@ export default function Dropdown({ value, options, onChange, ariaLabel, placehol
               >
                 {o.color && <Dot color={o.color} />}
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{o.label}</span>
+                {typeof o.count === "number" && (
+                  <span style={{ flexShrink: 0, color: isSelected ? "#111" : "#666", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                    {o.count.toLocaleString("en-IN")}
+                  </span>
+                )}
                 {isSelected && <Check size={15} aria-hidden="true" style={{ flexShrink: 0 }} />}
               </div>
             );

@@ -653,13 +653,16 @@ export default function AdminDashboard() {
         p.brand?.toLowerCase().includes(searchProd.toLowerCase()))
   );
 
+  const customerMatchesSearch = (c) =>
+    c.name?.toLowerCase().includes(customerSearch.toLowerCase()) ||
+    c.email?.toLowerCase().includes(customerSearch.toLowerCase()) ||
+    c.phone?.toString().includes(customerSearch.trim());
   const filteredCustomers = customers.filter(
-    (c) =>
-      matchesCustomerFilters(c, customerFilters) &&
-      (c.name?.toLowerCase().includes(customerSearch.toLowerCase()) ||
-        c.email?.toLowerCase().includes(customerSearch.toLowerCase()) ||
-        c.phone?.toString().includes(customerSearch.trim()))
+    (c) => matchesCustomerFilters(c, customerFilters) && customerMatchesSearch(c)
   );
+  // Beside each filter choice: how many customers it would show, given the search and other filters
+  const countCustomersFor = (key, value) =>
+    customers.filter((c) => matchesCustomerFilters(c, { ...customerFilters, [key]: value }) && customerMatchesSearch(c)).length;
 
   const catColor = (cat) =>
     CAT_COLORS[categories.indexOf(cat) % CAT_COLORS.length] || "#f0f0f0";
@@ -1065,6 +1068,9 @@ export default function AdminDashboard() {
                 >
                   {customers.length} registered customer
                   {customers.length !== 1 ? "s" : ""}
+                  {filteredCustomers.length !== customers.length && (
+                    <span style={{ color: "#111" }}> · showing {filteredCustomers.length}</span>
+                  )}
                 </p>
               </div>
               <button
@@ -1191,7 +1197,7 @@ export default function AdminDashboard() {
                 }}
               />
             </div>
-            <FilterMenu groups={CUSTOMER_FILTERS} values={customerFilters} onChange={setCustomerFilters} />
+            <FilterMenu groups={CUSTOMER_FILTERS} values={customerFilters} onChange={setCustomerFilters} countFor={countCustomersFor} />
             </div>
 
             {/* List: a table on wide screens, one card per customer on narrow ones (see globals.css) */}

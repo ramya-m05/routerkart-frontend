@@ -33,7 +33,11 @@ function CountBadge({ count }) {
   );
 }
 
-export function FilterMenu({ groups, values, onChange, align = "right" }) {
+/**
+ * countFor(key, value), when given, is how many items that choice would show, with the other
+ * filters as they are now. It appears beside each choice.
+ */
+export function FilterMenu({ groups, values, onChange, align = "right", countFor }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState({ left: 0, width: PANEL_WIDTH });
   const rootRef = useRef(null);
@@ -139,7 +143,7 @@ export function FilterMenu({ groups, values, onChange, align = "right" }) {
                 <Dropdown
                   ariaLabel={group.label}
                   value={values[group.key]}
-                  options={group.options}
+                  options={countFor ? group.options.map((o) => ({ ...o, count: countFor(group.key, o.value) })) : group.options}
                   onChange={(next) => onChange({ ...values, [group.key]: next })}
                   style={{ width: "100%" }}
                 />
