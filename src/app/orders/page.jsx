@@ -7,7 +7,7 @@ import API from "../../services/api";
 import Navbar from "../../components/Navbar";
 import { Package } from "lucide-react";
 import { FilterMenu } from "../../components/Filters";
-import { needsRefund } from "../../utils/paidOutOfStock";
+import { isUnpaidCheckout, needsRefund } from "../../utils/orderStates";
 import { formatOrderNumber } from "../../utils/orderNumber";
 
 const trackingUrl = (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`;
@@ -179,7 +179,9 @@ const styles = {
 
 export default function Orders() {
   const router = useRouter();
-  const [orders, setOrders] = useState([]);
+  const [allOrders, setOrders] = useState([]);
+  // Checkouts that were never paid aren't orders; showing them as "pending" only confused people
+  const orders = allOrders.filter((o) => !isUnpaidCheckout(o));
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
   const [filters, setFilters] = useState({ status: "all" });

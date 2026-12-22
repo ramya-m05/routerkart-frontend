@@ -33,13 +33,29 @@ const parseDay = (text) => {
  * Picked dates as a range: in either order, ending no later than today. Up to 62 days shows each day,
  * up to 26 weeks each week, longer each month. Returns { error } when the dates can't be used.
  */
-export function customRange(from, to, now = new Date()) {
+/**
+ * The earliest date a custom range may start: 1 January of the year of the first sale, or five
+ * years back with no sales yet. Stops a half-typed year (0026, 1926) making a century-long chart.
+ */
+export function earliestSalesDay(orders, now = new Date()) {
+  const first = orders
+    .filter(isSale)
+    .map((o) => new Date(o.createdAt))
+    .filter((d) => !Number.isNaN(d.getTime()))
+    .reduce((min, d) => (d < min ? d : min), now);
+  return new Date(first < now ? first.getFullYear() : now.getFullYear() - 5, 0, 1);
+}
+
+const longDate = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+export function customRange(from, to, now = new Date(), earliest = null) {
   const a = parseDay(from);
   const b = parseDay(to);
   if (!a || !b) return { error: "Choose a start date and an end date." };
   const today = addDays(now, 0);
   let [start, last] = a <= b ? [a, b] : [b, a];
   if (start > today) return { error: "The start date is in the future." };
+  if (earliest && start < earliest) return { error: `Check the start date: choose ${longDate(earliest)} or later.` };
   if (last > today) last = today;
   const days = Math.round((last - start) / DAY_MS) + 1;
   const unit = days <= 62 ? "day" : days <= 26 * 7 ? "week" : "month";
@@ -66,7 +82,7 @@ export const changePercent = (now, before) => (before > 0 ? Math.round(((now - b
 export function summariseSales(orders, rangeKey, now = new Date(), custom = {}) {
   const range =
     rangeKey === "custom"
-      ? customRange(custom.from, custom.to, now)
+      ? customRange(custom.from, custom.to, now, earliestSalesDay(orders, now))
       : SALES_RANGES.find((r) => r.key === rangeKey && r.key !== "custom") || SALES_RANGES[1];
   if (range.error) return { error: range.error };
   const sales = orders

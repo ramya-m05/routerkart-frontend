@@ -12,7 +12,7 @@ import { FilterMenu } from "../../../components/Filters";
 import { ORDER_SORTS, defaultFilters, matchesOrderFilters, orderFilters, sortOrders } from "../../../utils/listFilters";
 import { Banknote, CircleCheck, ClipboardList, Clock, Inbox, IndianRupee, Search } from "lucide-react";
 import { isSale } from "../../../utils/salesAnalytics";
-import { needsRefund, paidRupees } from "../../../utils/paidOutOfStock";
+import { isUnpaidCheckout, needsRefund, paidRupees } from "../../../utils/orderStates";
 import { formatOrderNumber, orderMatchesSearch } from "../../../utils/orderNumber";
 
 const STATUS_CONFIG = {
@@ -31,7 +31,12 @@ const ORDER_FILTERS = orderFilters(STATUS_OPTIONS);
 
 export default function AdminOrders() {
   const router = useRouter();
-  const [orders, setOrders] = useState([]);
+  const [allOrders, setOrders] = useState([]);
+  // Checkouts nobody paid for are kept apart, so "pending" never means "unpaid"
+  const [showUnpaid, setShowUnpaid] = useState(false);
+  const unpaid = useMemo(() => allOrders.filter(isUnpaidCheckout), [allOrders]);
+  const realOrders = useMemo(() => allOrders.filter((o) => !isUnpaidCheckout(o)), [allOrders]);
+  const orders = showUnpaid ? unpaid : realOrders;
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(() => defaultFilters(ORDER_FILTERS));
@@ -134,6 +139,7 @@ export default function AdminOrders() {
 
   // STATS
   const stats = useMemo(() => {
+    const orders = realOrders;
     const total = orders.length;
     // Same rule as the dashboard's sales chart, so the two figures agree
     const revenue = orders
@@ -143,7 +149,7 @@ export default function AdminOrders() {
     const delivered = orders.filter((o) => o.status === "delivered").length;
     const cod = orders.filter((o) => o.paymentMode === "cod").length;
     return { total, revenue, pending, delivered, cod };
-  }, [orders]);
+  }, [realOrders]);
 
   // FILTER — supports both old userId and new user field
   const filtered = useMemo(() => {
@@ -159,7 +165,7 @@ export default function AdminOrders() {
     return sortOrders(matching, sort);
   }, [orders, search, filters, sort]);
 
-  const refundsNeeded = orders.filter(needsRefund);
+  const refundsNeeded = realOrders.filter(needsRefund);
 
   const formatDate = (d) =>
     d
@@ -235,9 +241,22 @@ export default function AdminOrders() {
           <Dropdown ariaLabel="Sort orders" value={sort} options={ORDER_SORTS} onChange={setSort} style={styles.sortSelect} />
 
           <span style={styles.resultCount}>
-            {filtered.length} order{filtered.length !== 1 ? "s" : ""}
+            {filtered.length} {showUnpaid ? "unpaid checkout" : "order"}{filtered.length !== 1 ? "s" : ""}
           </span>
+          {(showUnpaid || unpaid.length > 0) && (
+            <button type="button" onClick={() => setShowUnpaid((v) => !v)} style={styles.unpaidToggle} aria-pressed={showUnpaid}>
+              {showUnpaid ? "← Back to orders" : `Unpaid checkouts (${unpaid.length})`}
+            </button>
+          )}
         </div>
+
+        {showUnpaid && (
+          <p style={styles.unpaidNote}>
+            These customers started checkout but never completed the payment or COD advance, so nothing was
+            received and there is nothing to pack. They aren&apos;t counted as orders anywhere. You may want to
+            contact them.
+          </p>
+        )}
 
         {/* LOADING */}
         {loading && (
@@ -338,18 +357,20 @@ export default function AdminOrders() {
                         borderRadius: "6px",
                         fontSize: "11px",
                         fontWeight: "800",
-                        background: needsRefund(order) ? "#FEF2F2" : cfg.bg,
-                        color: needsRefund(order) ? "#b91c1c" : cfg.color,
+                        background: needsRefund(order) ? "#FEF2F2" : isUnpaidCheckout(order) ? "#F3F4F6" : cfg.bg,
+                        color: needsRefund(order) ? "#b91c1c" : isUnpaidCheckout(order) ? "#4b5563" : cfg.color,
                         letterSpacing: "0.3px",
                       }}
                     >
-                      {needsRefund(order) ? "Paid, out of stock" : cfg.label}
+                      {needsRefund(order) ? "Paid, out of stock" : isUnpaidCheckout(order) ? "Not paid" : cfg.label}
                     </span>
                   </div>
 
                   {/* ACTIONS */}
                   <div style={styles.orderActions}>
-                    {needsRefund(order) ? (
+                    {isUnpaidCheckout(order) ? (
+                      <span style={styles.unpaidHint}>No payment received</span>
+                    ) : needsRefund(order) ? (
                       <button type="button" onClick={() => markRefunded(order)} disabled={isUpdating} style={styles.refundBtn}>
                         Mark as refunded
                       </button>
@@ -523,6 +544,9 @@ const styles = {
   statCard:     { background: "white", borderRadius: "10px", padding: "clamp(13px, 1.3vw, 18px)", display: "flex", alignItems: "center", gap: "clamp(10px, 1vw, 14px)", border: "1px solid #ececec", boxShadow: "0 2px 10px rgba(0,0,0,0.04)" },
   statVal:      { fontWeight: "900", fontSize: "20px", margin: "0 0 2px", letterSpacing: "-0.5px" },
   statLabel:    { fontSize: "11px", color: "#aaa", margin: 0, fontWeight: "600" },
+  unpaidToggle: { padding: "9px 14px", border: "1px solid #d4d4d4", borderRadius: "8px", background: "white", color: "#111", fontSize: "12px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap" },
+  unpaidNote:   { margin: "-8px 0 18px", padding: "12px 16px", background: "#F3F4F6", borderRadius: "10px", color: "#374151", fontSize: "13px", lineHeight: 1.55 },
+  unpaidHint:   { width: "165px", fontSize: "12px", fontWeight: "700", color: "#6b7280" },
   refundAlert:  { display: "grid", gap: "4px", padding: "14px 18px", marginBottom: "20px", background: "#FEF2F2", border: "1px solid #FCA5A5", borderRadius: "10px", color: "#7F1D1D", fontSize: "13px", lineHeight: 1.5 },
   refundBtn:    { width: "165px", padding: "9px 12px", border: "none", borderRadius: "8px", background: "#b91c1c", color: "white", fontSize: "12px", fontWeight: "800", cursor: "pointer" },
   toolbar:      { display: "flex", gap: "12px", alignItems: "center", marginBottom: "20px", flexWrap: "wrap" },

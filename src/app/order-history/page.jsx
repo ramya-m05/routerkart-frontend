@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import API from "../../services/api";
 import { formatOrderNumber } from "../../utils/orderNumber";
+import { isUnpaidCheckout } from "../../utils/orderStates";
 
 export default function OrderHistory() {
   const router = useRouter();
-  const [orders, setOrders] = useState([]);
+  const [allOrders, setOrders] = useState([]);
+  // Checkouts that were never paid aren't orders
+  const orders = allOrders.filter((o) => !isUnpaidCheckout(o));
 
   const fetchOrders = async () => {
     try {

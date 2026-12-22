@@ -91,3 +91,13 @@ test("custom dates that can't be used explain why", () => {
   assert.match(summariseSales([], "custom", now, { from: "2026-12-20", to: "2026-12-25" }).error, /future/);
   assert.match(summariseSales([], "custom", now, { from: "2026-02-30", to: "2026-03-01" }).error, /start date/);
 });
+
+test("a custom start before the first sale's year is refused, so a half-typed year can't make a century chart", async () => {
+  const { earliestSalesDay } = await import("../src/utils/salesAnalytics.js");
+  const orders = [order(10, 100)];
+  assert.equal(earliestSalesDay(orders, now).getTime(), new Date(2026, 0, 1).getTime());
+  assert.equal(earliestSalesDay([], now).getFullYear(), 2021);
+  const bad = summariseSales(orders, "custom", now, { from: "1920-11-23", to: "2026-12-16" });
+  assert.match(bad.error, /Check the start date: choose 1 Jan 2026 or later/);
+  assert.equal(summariseSales(orders, "custom", now, { from: "2026-01-01", to: "2026-12-16" }).buckets.length, 12);
+});

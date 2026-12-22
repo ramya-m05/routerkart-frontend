@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { checkoutErrorMessage } from "../src/app/checkout/checkoutAttempt.js";
 import { requestFreshStart } from "../src/app/checkout/checkoutHelpers.js";
-import { needsRefund, paidRupees } from "../src/utils/paidOutOfStock.js";
+import { needsRefund, paidRupees } from "../src/utils/orderStates.js";
 
 const refused = (code, message) => ({ response: { status: 409, data: { code, message } } });
 
@@ -25,4 +25,13 @@ test("only an unrefunded late payment needs a refund, for the amount actually pa
   assert.equal(paidRupees(order), 200);
   assert.equal(needsRefund({ ...order, paymentStatus: "refunded" }), false);
   assert.equal(needsRefund({ paymentConfirmationState: "pending", paymentStatus: "pending" }), false);
+});
+
+test("unpaid checkouts are told apart from real orders", async () => {
+  const { isUnpaidCheckout } = await import("../src/utils/orderStates.js");
+  assert.equal(isUnpaidCheckout({ paymentConfirmationState: "pending", status: "pending" }), true);
+  assert.equal(isUnpaidCheckout({ paymentConfirmationState: "confirming" }), true);
+  assert.equal(isUnpaidCheckout({ paymentConfirmationState: "confirmed" }), false);
+  assert.equal(isUnpaidCheckout({ paymentConfirmationState: "reconciliation_required" }), false, "paid but sold out stays visible");
+  assert.equal(isUnpaidCheckout({ status: "delivered", paymentMode: "cod" }), false, "older orders have no payment state");
 });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import API from "../services/api";
 import Dropdown from "./Dropdown";
-import { SALES_RANGES, axisTicks, changePercent, dayKey, summariseSales } from "../utils/salesAnalytics";
+import { SALES_RANGES, axisTicks, changePercent, dayKey, earliestSalesDay, summariseSales } from "../utils/salesAnalytics";
 
 const BAR = "#2563eb";
 const PLOT_HEIGHT = 220;
@@ -227,6 +227,7 @@ export default function SalesAnalytics() {
               <input
                 type="date"
                 value={custom[key]}
+                min={orders ? dayKey(earliestSalesDay(orders)) : undefined}
                 max={today}
                 onChange={(e) => setCustom((prev) => ({ ...prev, [key]: e.target.value }))}
                 style={styles.dateInput}
